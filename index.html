@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f17">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>홍바디랩 해부학</title>
+<link rel="icon" href="app/icon.ico">
+<link rel="stylesheet" href="app/style.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/build/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<svg id="leaders"></svg>
+<div id="labels"></div>
+<div id="tip"></div>
+
+<header id="top">
+  <button id="menuBtn" title="메뉴">☰ 메뉴</button>
+  <div class="brand">홍바디랩 해부학 <small>HongBodyLab Anatomy 3D</small></div>
+  <div class="grp" id="views">
+    <button data-view="front">앞 <small>Ant</small></button>
+    <button data-view="back">뒤 <small>Post</small></button>
+    <button data-view="left">왼쪽 <small>L</small></button>
+    <button data-view="right">오른쪽 <small>R</small></button>
+    <button data-view="top">위 <small>Sup</small></button>
+    <button data-view="bottom">아래 <small>Inf</small></button>
+  </div>
+  <div class="grp">
+    <button id="zoomOut" title="축소 (-)">－</button>
+    <input id="zoom" type="range" min="0" max="100" value="50" title="확대/축소">
+    <button id="zoomIn" title="확대 (+)">＋</button>
+  </div>
+  <div class="grp">
+    <button id="rot" class="toggle" title="360° 자동 회전 (Space)">⟳ 360° 회전</button>
+    <button id="reset" title="처음 시점 (R)">처음으로</button>
+  </div>
+</header>
+
+<aside id="left">
+  <input id="search" type="search" placeholder="🔍 구조물 검색 (예: 이두근, biceps, 대퇴골)" autocomplete="off">
+  <div id="results"></div>
+
+  <h3>껍질 벗기기 <small>Layers</small></h3>
+  <div class="peel">
+    <button id="peelIn">◀ 한 겹 덮기</button>
+    <span id="peelState">전체</span>
+    <button id="peelOut">한 겹 벗기기 ▶</button>
+  </div>
+  <p class="hint">근육을 표층 → 중간층 → 심층 순서로 한 겹씩 떼어내 속을 볼 수 있어요.</p>
+
+  <h3>계통 <small>Systems</small></h3>
+  <div id="layers"></div>
+
+  <h3>단면 <small>Cross-section</small></h3>
+  <div class="clip">
+    <label><input type="checkbox" id="clipOn"> 단면 자르기</label>
+    <select id="clipAxis">
+      <option value="x">좌우로 (시상면)</option>
+      <option value="z">앞뒤로 (관상면)</option>
+      <option value="y">위아래로 (수평면)</option>
+    </select>
+    <button id="clipFlip" title="자르는 방향 반대로">⇄</button>
+    <input id="clipPos" type="range" min="-100" max="100" value="0">
+  </div>
+
+  <h3>보기 <small>Options</small></h3>
+  <label class="opt"><input type="checkbox" id="focusMode" checked> 선택한 부위만 선명하게 (집중 모드)</label>
+  <label class="opt"><input type="checkbox" id="bgLight"> 밝은 배경</label>
+  <div class="row"><button id="showAll">모두 복원</button><button id="clearPins">라벨 모두 지우기</button></div>
+  <div id="removedBox"></div>
+  <div class="credit">모델: BodyParts3D © The Database Center for Life Science (CC BY-SA 2.1 JP) · 신경·림프는 위치 도식</div>
+</aside>
+
+<aside id="info" class="hidden">
+  <button id="infoClose" title="닫기 (Esc)">✕</button>
+  <div class="chips" id="iChips"></div>
+  <h2 id="iKo"></h2>
+  <div id="iEn"></div>
+  <p id="iFn"></p>
+  <p id="iNote"></p>
+  <div class="row">
+    <button id="bPin">📌 라벨 고정</button>
+    <button id="bFocus">🎯 확대</button>
+    <button id="bRemove">✂ 떼어내기</button>
+    <button id="bIso">👁 이것만 보기</button>
+  </div>
+</aside>
+
+<div id="loading"><div class="box"><div id="loadText">불러오는 중…</div><div class="bar"><i id="loadBar"></i></div></div></div>
+<div id="hintbar">드래그: 회전 · 휠: 확대/축소 · 우클릭 드래그: 이동 · 클릭: 구조물 선택 · 더블클릭: 확대</div>
+
+<script type="module" src="app/app.js"></script>
+</body>
+</html>
