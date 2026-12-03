@@ -72,9 +72,46 @@ export function buildExtraMuscles({ get, ctr, push, merge }) {
     // ---------- 배곧은근
     safe('rectus abdominis', () => {
       const hip = L('hip bone'), st = get('body of sternum');
-      const zp = hip.mn[2] + 0.28 * (hip.mx[2] - hip.mn[2]), zt = st.mn[2] + 20, y = ctrunk.front - 2;
-      const pts = [[X(16), y + 4, zp], [X(20), y, zp + 0.3 * (zt - zp)], [X(24), y - 1, zp + 0.62 * (zt - zp)], [X(34), y + 1, zp + 0.88 * (zt - zp)], [X(54), st.mn[1] + 8, zt]];
-      E('rectus_abdominis', 'rectus abdominis', '배곧은근(복직근)', '몸통을 앞으로 굽히고(윗몸일으키기) 복압을 유지하는 "식스팩" 근육. 두덩뼈에서 시작해 갈비연골·칼돌기에 붙음', 1, sweep(pts, { w: 62, th: 12, prof: 'flat', out: () => [0, -1, 0] }));
+      const zp = hip.mn[2] + 0.30 * (hip.mx[2] - hip.mn[2]), zt = st.mn[2] + 10, H = zt - zp;
+      const sm = (t) => t * t * (3 - 2 * t);
+      // 높이(t:0~1)별 앞면 y — 아랫배는 몸통 앞면, 윗부분은 가슴우리 앞면으로 이어짐
+      const yFront = (t) => ctrunk.front + (st.mn[1] - ctrunk.front) * sm(Math.max(0, (t - 0.45) / 0.55)) - 1;
+      const ySurf = (x, t) => { const a = aAt(zp + t * H) * 0.95; const r = Math.min(0.97, Math.abs(x) / a); return yFront(t) + ctrunk.b * (1 - Math.sqrt(1 - r * r)); };
+      // 힘줄끝(건획)으로 나뉜 마디: 아래 긴 마디 1개 + 위 3개 → "식스팩" 모양
+      const cuts = [0, 0.40, 0.60, 0.79, 1];
+      const inner = (t) => 5 + 5 * t, outer = (t) => inner(t) + 26 + 52 * Math.pow(t, 1.15);
+      const gs = [];
+      for (let k = 0; k < 4; k++) {
+        const t0 = cuts[k] + (k ? 0.012 : 0), t1 = cuts[k + 1] - (k < 3 ? 0.012 : 0);
+        const NV = 10, SEG = 16, pos = [], idx = [];
+        for (let i = 0; i <= NV; i++) {
+          const v = i / NV, t = t0 + (t1 - t0) * v, z = zp + t * H;
+          const xin = inner(t), xo = outer(t), xc = (xin + xo) / 2;
+          const wsc = (0.80 + 0.20 * Math.pow(Math.sin(Math.PI * v), 0.5)) * (0.5 + 0.5 * sm(Math.min(1, t / 0.18)));
+          const hw = (xo - xin) / 2 * wsc;
+          const belly = 0.42 + 0.58 * Math.pow(Math.sin(Math.PI * v), 0.55); // 마디 가운데가 볼록
+          const thk = (k === 0 ? 9 : 12) * belly;
+          for (let j = 0; j < SEG; j++) {
+            const a = (j / SEG) * Math.PI * 2, x = xc + Math.cos(a) * hw * (0.82 + 0.18 * belly);
+            const ys = ySurf(x, t), s = Math.sin(a);
+            pos.push(X(x), s > 0 ? ys - thk * s * (1 - 0.35 * Math.abs(Math.cos(a)) ** 3) : ys - 3 * s, z);
+          }
+        }
+        for (let i = 0; i < NV; i++) for (let j = 0; j < SEG; j++) {
+          const j2 = (j + 1) % SEG, a = i * SEG + j, b = (i + 1) * SEG + j, c = (i + 1) * SEG + j2, d = i * SEG + j2;
+          if (sg > 0) idx.push(a, b, d, b, c, d); else idx.push(a, d, b, b, d, c);
+        }
+        for (const [ring, up] of [[0, 0], [NV, 1]]) { // 끝 마개
+          const cIdx = pos.length / 3; let sx = 0, sy = 0, sz = 0;
+          for (let j = 0; j < SEG; j++) { sx += pos[(ring * SEG + j) * 3]; sy += pos[(ring * SEG + j) * 3 + 1]; sz += pos[(ring * SEG + j) * 3 + 2]; }
+          pos.push(sx / SEG, sy / SEG, sz / SEG);
+          for (let j = 0; j < SEG; j++) { const p = ring * SEG + j, q = ring * SEG + (j + 1) % SEG; if ((up ? 1 : 0) ^ (sg > 0 ? 0 : 1)) idx.push(p, q, cIdx); else idx.push(q, p, cIdx); }
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+        g.setIndex(idx); g.computeVertexNormals(); gs.push(g);
+      }
+      E('rectus_abdominis', 'rectus abdominis', '배곧은근(복직근)', '몸통을 앞으로 굽히고(윗몸일으키기) 복압을 유지하는 "식스팩" 근육. 두덩뼈에서 시작해 갈비연골·칼돌기에 붙고, 힘줄끝(건획)이 가로로 나눔', 1, mkMerge(gs));
     });
     // ---------- 배속빗근 / 배가로근 (타원 띠의 부채꼴)
     safe('internal oblique', () => {
