@@ -1,5 +1,6 @@
 // BodyParts3D에 없는 근육을 기시·정지(부착 부위) 기준으로 생성하는 도식 모듈.
 import * as THREE from 'three';
+import { FACE } from './face_surface.js';
 
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 
@@ -174,42 +175,80 @@ export function buildExtraMuscles({ get, ctr, push, merge }) {
 
     // ============================================ 머리·얼굴
     safe('face muscles', () => {
-      const fb = get('frontal bone'), mdb = get('mandible'), zy = L('zygomatic bone'), occ = get('occipital bone');
-      const eye = ctr(`${sd} sclera`);
-      const gU = get('gingiva of upper jaw'), gL = get('gingiva of lower jaw');
-      const mouthZ = (gU.mn[2] + gL.mx[2]) / 2 + 2, mouthY = gU.mn[1] - 6;
-      const corner = [X(26), mouthY + 17, mouthZ];
+      const mdb = get('mandible'), occ = get('occipital bone');
+      // 얼굴 표면 높이지도(뼈·연골·눈·치아 정점에서 계산)에서 근육을 표면 위에 얹는다.
+      const bil = (arr, w, h, gx, gy) => { gx = Math.min(w - 1.001, Math.max(0, gx)); gy = Math.min(h - 1.001, Math.max(0, gy)); const i = Math.floor(gx), j = Math.floor(gy), fx = gx - i, fy = gy - j; const a = arr[j * w + i], b = arr[j * w + i + 1], c = arr[(j + 1) * w + i], d = arr[(j + 1) * w + i + 1]; return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy; };
+      const FY = (x, z) => bil(FACE.y, FACE.nx, FACE.nz, (Math.abs(x) - FACE.x0) / FACE.dx, (z - FACE.z0) / FACE.dz);   // 앞면 y
+      const LX = (y, z) => bil(FACE.lat, FACE.ny, FACE.nz, (y - FACE.y0) / FACE.dy, (z - FACE.z0) / FACE.dz);          // 옆면 x(왼쪽 기준)
+      const sf = (x, z, off = 3) => [X(x), FY(x, z) - off, z];           // 앞면 위 점
+      const lt = (y, z, off = 3) => [X(LX(y, z) + off), y, z];           // 옆면 위 점
       const front = () => [0, -1, 0], lateral = () => [sg, 0, 0];
-      // 눈둘레근
-      const eyeY = L('sclera').mn[1] - 7, ring = [];
-      for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; ring.push([eye[0] + 18 * Math.cos(a), eyeY + 4 * (1 - Math.cos(a) * sg) * 0 - 2 * Math.abs(Math.cos(a)), eye[2] + 13 * Math.sin(a)]); }
-      E('orbicularis_oculi', 'orbicularis oculi', '눈둘레근(안륜근)', '눈을 감고 깜박이게 함(눈 주위를 둘러싼 고리 모양 근육). 안면신경마비 때 눈이 감기지 않음', 1, sweep(ring, { w: 9, th: 5, prof: 'flat', closed: true, out: front }));
-      // 윗/아랫입술 위쪽 가지
-      const lm = (x, z) => [X(x), mouthY + 18 * Math.pow(Math.abs(x) / 26, 2), z];
-      E('zygomaticus_major', 'zygomaticus major', '큰광대근', '입꼬리를 위·바깥쪽으로 당겨 웃게 함', 1, sweep([[X(56), zy.mn[1] + 12, zy.mn[2] + 0.55 * (zy.mx[2] - zy.mn[2])], [X(40), (zy.mn[1] + corner[1]) / 2 - 3, (zy.mn[2] + corner[2]) / 2 + 8], corner], { w: 9, th: 5, prof: 'fus', out: front }));
-      E('zygomaticus_minor', 'zygomaticus minor', '작은광대근', '윗입술을 위로 올려 미소·표정을 만듦', 1, sweep([[X(46), zy.mn[1] + 6, zy.mx[2] - 10], [X(30), mouthY + 10, mouthZ + 20], lm(13, mouthZ + 6)], { w: 6, th: 4, prof: 'fus', out: front }));
-      E('levator_labii_superioris', 'levator labii superioris', '윗입술올림근', '윗입술과 콧방울을 올림(찡그림·경멸 표정)', 1, sweep([[X(34), zy.mn[1] + 4, mouthZ + 42], [X(22), mouthY + 6, mouthZ + 24], lm(11, mouthZ + 5)], { w: 8, th: 4, prof: 'fus', out: front }));
-      E('depressor_anguli_oris', 'depressor anguli oris', '입꼬리내림근', '입꼬리를 아래로 당김(슬픈·찡그린 표정)', 1, sweep([[X(40), mdb.mn[1] + 14, mdb.mn[2] + 8], [X(32), mouthY + 14, mouthZ - 18], corner], { w: 12, th: 4, prof: 'fus', out: front }));
-      E('depressor_labii_inferioris', 'depressor labii inferioris', '아랫입술내림근', '아랫입술을 아래로 당김', 1, sweep([[X(28), mdb.mn[1] + 8, mdb.mn[2] + 6], [X(18), mouthY + 6, mouthZ - 14], lm(9, mouthZ - 4)], { w: 12, th: 4, prof: 'fus', out: front }));
-      E('mentalis', 'mentalis', '턱끝근(이근)', '아랫입술을 내밀고 턱에 주름을 만듦(삐죽 표정)', 1, sweep([[X(7), mdb.mn[1] + 4, mdb.mn[2] + 26], [X(7), mdb.mn[1] - 1, mdb.mn[2] + 8]], { w: 9, th: 6, prof: 'fus', out: front }));
-      E('risorius', 'risorius', '입꼬리당김근(소근)', '입꼬리를 옆으로 당김(억지 웃음)', 1, sweep([[X(56), mouthY + 44, mouthZ - 2], [X(40), mouthY + 28, mouthZ], corner], { w: 7, th: 3.5, prof: 'fus', out: lateral }));
-      E('buccinator', 'buccinator', '볼근(협근)', '볼을 안쪽으로 눌러 씹기·빨기·불기를 도움(나팔 부는 근육)', 2, sweep([[X(46), mouthY + 38, mouthZ + 4], [X(36), mouthY + 24, mouthZ + 2], corner], { w: 22, th: 6, prof: 'flat', out: lateral }));
-      // 입둘레근
-      const mring = []; for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; if (sg < 0) continue; const x = 24 * Math.cos(a), z = mouthZ + 8 * Math.sin(a); mring.push([x, mouthY + 17 * Math.pow(Math.abs(x) / 24, 2), z]); }
-      if (sd === 'left') emit('orbicularis_oris', 'orbicularis oris', '입둘레근(구륜근)', '입술을 오므리고 닫음(휘파람·키스·발음·음식물 흘리지 않기)', 1, sweep(mring, { w: 11, th: 7, prof: 'flat', closed: true, out: front }), '');
-      // 이마근 / 눈썹주름근 / 눈살근
-      const fz = (t) => 1540 + t * 86, fy = (z) => fb.mn[1] + 38 * Math.pow(Math.max(0, z - 1540) / 90, 2) - 2;
-      E('frontalis', 'frontalis', '이마근(전두근)', '눈썹을 올리고 이마에 가로 주름을 만듦(놀란 표정)', 1, sweep([0, .25, .55, .85, 1].map(t => [X(24), fy(fz(t)), fz(t)]), { w: 38, th: 4, prof: 'flat', out: front }));
-      E('corrugator_supercilii', 'corrugator supercilii', '눈썹주름근', '눈썹을 안쪽·아래로 모아 미간 주름을 만듦(찡그림·걱정)', 1, sweep([[X(8), fb.mn[1] + 3, 1534], [X(30), fb.mn[1] + 3, 1540]], { w: 8, th: 4, prof: 'fus', out: front }));
-      if (sd === 'left') emit('procerus', 'procerus', '눈살근(비근근)', '미간 피부를 아래로 당겨 콧등에 가로 주름을 만듦', 1, sweep([[0, get('left nasal bone').mn[1] - 1, 1514], [0, fb.mn[1] + 2, 1532]], { w: 8, th: 4, prof: 'fus', out: front }), '');
+      const bump = (u, v, floor = 0.4) => floor + (1 - floor) * Math.pow(Math.sin(Math.PI * u) * Math.sin(Math.PI * v), 0.5);
+      // 표면에 붙는 두께 있는 판(닫힌 껍질)
+      function shell(fn, nu = 10, nv = 10) {
+        const pos = [], F = (nu + 1) * (nv + 1);
+        const fr = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const r = fn(i / nu, j / nv); fr.push(r); }
+        for (const r of fr) pos.push(r[0], r[1], r[2]);
+        for (const r of fr) pos.push(r[3], r[4], r[5]);
+        const id = (i, j) => j * (nu + 1) + i, idx = [];
+        const quad = (a, b, c, d) => idx.push(a, b, c, a, c, d);
+        for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { quad(id(i, j), id(i + 1, j), id(i + 1, j + 1), id(i, j + 1)); quad(F + id(i, j + 1), F + id(i + 1, j + 1), F + id(i + 1, j), F + id(i, j)); }
+        const side = (p, q) => quad(q, p, F + p, F + q);
+        for (let i = 0; i < nu; i++) { side(id(i, 0), id(i + 1, 0)); side(id(i + 1, nv), id(i, nv)); }
+        for (let j = 0; j < nv; j++) { side(id(nu, j), id(nu, j + 1)); side(id(0, j + 1), id(0, j)); }
+        let vol = 0; for (let t = 0; t < idx.length; t += 3) { const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3; vol += pos[a] * (pos[b + 1] * pos[c + 2] - pos[b + 2] * pos[c + 1]) - pos[a + 1] * (pos[b] * pos[c + 2] - pos[b + 2] * pos[c]) + pos[a + 2] * (pos[b] * pos[c + 1] - pos[b + 1] * pos[c]); }
+        if (vol < 0) for (let t = 0; t < idx.length; t += 3) { const x = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = x; }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+      }
+      // 앞면 판: (x범위 함수, z범위) / 옆면 판: (y범위 함수, z범위)
+      const fpatch = (xa, xb, z0, z1, T, off = 1.5) => shell((u, v) => { const z = z0 + (z1 - z0) * v, x = xa(v) + (xb(v) - xa(v)) * u, y = FY(x, z) - off, th = T * bump(u, v); return [X(x), y - th, z, X(x), y + 0.5, z]; });
+      const lpatch = (ya, yb, z0, z1, T, off = 1.5) => shell((u, v) => { const z = z0 + (z1 - z0) * v, y = ya(v) + (yb(v) - ya(v)) * u, x = LX(y, z) + off, th = T * bump(u, v); return [X(x + th), y, z, X(x - 0.5), y, z]; });
+      const ln = (a, b, t) => a + (b - a) * t;
+      const MZ = 1465, K = sf(26, MZ, 4);               // 입꼬리(모디올러스): 여러 근육이 모이는 점
+      const mz = (x, z, o) => sf(x, z, o);
+
+      // ---- 눈둘레근: 눈확(안와) 테두리를 감싸는 고리, 안쪽은 코쪽 인대에 붙음
+      const OC = [31, 1518], ring = [];
+      for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2; ring.push(sf(OC[0] + 22 * Math.cos(a), OC[1] + 19.5 * Math.sin(a), 2.5)); }
+      E('orbicularis_oculi', 'orbicularis oculi', '눈둘레근(안륜근)', '눈을 감고 깜박이게 함(눈 주위를 둘러싼 고리 모양 근육). 안면신경마비 때 눈이 감기지 않음', 1, sweep(ring, { w: 11, th: 4, prof: 'flat', closed: true, out: front }));
+      // ---- 이마근: 눈썹 피부에서 시작해 이마를 덮고 위로 머리 힘줄막으로 이어짐
+      E('frontalis', 'frontalis', '이마근(전두근)', '눈썹을 올리고 이마에 가로 주름을 만듦(놀란 표정)', 1, fpatch(() => 1.5, (v) => ln(46, 56, v), 1540, 1612, 4));
+      // ---- 눈살근 / 눈썹주름근: 콧뼈·눈썹활에서 미간 피부로, 이마근·눈둘레근과 맞닿음
+      E('procerus', 'procerus', '눈살근(비근근)', '미간 피부를 아래로 당겨 콧등에 가로 주름을 만듦', 1, sweep([sf(3, 1506, 2), sf(3.5, 1524, 2.5), sf(4, 1543, 2.5)], { w: 6.5, th: 4, prof: 'flat', out: front }));
+      E('corrugator_supercilii', 'corrugator supercilii', '눈썹주름근', '눈썹을 안쪽·아래로 모아 미간 주름을 만듦(찡그림·걱정)', 1, sweep([sf(7, 1535, 2.5), sf(20, 1543, 3), sf(34, 1547, 3)], { w: 8, th: 4, prof: 'flat', out: front }));
+      // ---- 코 주변
+      E('nasalis', 'nasalis', '코근(비근)', '콧구멍(콧방울)을 넓히거나 좁힘(숨을 크게 들이쉴 때 콧방울이 벌어짐)', 1, sweep([sf(18, 1484, 3), sf(10, 1494, 3.5), sf(3, 1503, 3)], { w: 9, th: 3.5, prof: 'flat', out: front }));
+      E('levator_labii_superioris_alaeque_nasi', 'levator labii superioris alaeque nasi', '위입술콧방울올림근', '윗입술과 콧방울을 함께 올림(코 옆 주름). 눈 안쪽 모서리에서 코 옆을 따라 내려옴', 1, sweep([sf(12, 1514, 3), sf(13.5, 1496, 3.5), sf(15, 1478, 4), sf(14, 1468, 5)], { w: 7, th: 4, prof: 'flat', out: front }));
+      // ---- 윗입술·볼 위쪽 근육 (광대뼈·위턱뼈 → 윗입술/입꼬리)
+      E('levator_labii_superioris', 'levator labii superioris', '윗입술올림근', '윗입술을 올림(찡그림·경멸 표정). 눈 아래 테두리에서 시작', 1, sweep([sf(28, 1500, 3), sf(23, 1485, 4), sf(17, 1470, 5)], { w: 12, th: 4, prof: 'flat', out: front }));
+      E('zygomaticus_minor', 'zygomaticus minor', '작은광대근', '윗입술을 위로 올려 미소·표정을 만듦', 1, sweep([sf(41, 1497, 3), sf(31, 1482, 4.5), sf(20, 1469, 5.5)], { w: 6, th: 3.5, prof: 'flat', out: front }));
+      E('zygomaticus_major', 'zygomaticus major', '큰광대근', '입꼬리를 위·바깥쪽으로 당겨 웃게 함. 광대뼈에서 입꼬리까지 비스듬히 이어짐', 1, sweep([sf(54, 1494, 3), sf(41, 1481, 4.5), K], { w: 9, th: 4.5, prof: 'flat', out: front }));
+      E('risorius', 'risorius', '입꼬리당김근(소근)', '입꼬리를 옆으로 당김(억지 웃음). 볼 옆 깨물근 막에서 입꼬리로', 1, sweep([sf(60, 1468, 3), sf(44, 1466, 4), K], { w: 7, th: 3.5, prof: 'flat', out: front }));
+      // ---- 아래쪽: 아래턱뼈 → 입꼬리/아랫입술
+      E('depressor_anguli_oris', 'depressor anguli oris', '입꼬리내림근', '입꼬리를 아래로 당김(슬픈·찡그린 표정). 턱 옆에서 입꼬리로 모임', 1, sweep([sf(38, 1434, 3), sf(31, 1450, 4), K], { w: 15, th: 4, prof: 'flat', out: front }));
+      E('depressor_labii_inferioris', 'depressor labii inferioris', '아랫입술내림근', '아랫입술을 아래로 당김', 1, sweep([sf(24, 1434, 3), sf(15, 1446, 4), sf(8, 1458, 5)], { w: 13, th: 4, prof: 'flat', out: front }));
+      E('mentalis', 'mentalis', '턱끝근(이근)', '아랫입술을 내밀고 턱에 주름을 만듦(삐죽 표정)', 1, sweep([sf(5, 1447, 3), sf(5.5, 1437, 5), sf(5, 1428, 5)], { w: 9, th: 6, prof: 'fus', out: front }));
+      // ---- 입둘레근: 입꼬리에서 위·아랫입술을 한 바퀴 돌며 다른 근육과 얽힘
+      const mring = [];
+      if (sd === 'left') for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2, x = 26 * Math.cos(a); mring.push(sf(x, MZ + 8.5 * Math.sin(a) * (1 - 0.25 * Math.abs(Math.cos(a))), 6)); }
+      if (sd === 'left') emit('orbicularis_oris', 'orbicularis oris', '입둘레근(구륜근)', '입술을 오므리고 닫음(휘파람·키스·발음·음식물 흘리지 않기). 입꼬리에서 다른 표정근과 얽힘', 1, sweep(mring, { w: 12, th: 7, prof: 'flat', closed: true, out: front }), '');
+      // ---- 볼근: 위·아래턱뼈와 날개턱 솔기에서 입꼬리로 모이는 볼 벽
+      const BK = [K[0] * 0 + X(26.5), K[1] + 3, MZ];
+      E('buccinator', 'buccinator', '볼근(협근)', '볼을 안쪽으로 눌러 씹기·빨기·불기를 도움(나팔 부는 근육). 입꼬리로 모임', 2, sweep([[X(LX(-112, MZ) - 4), -112, MZ + 1], [X(40), -138, MZ + 1], [X(33), -156, MZ], BK], { w: 27, th: 5, prof: 'flat', out: lateral }));
+      // ---- 씹기근: 옆머리·광대활·아래턱뼈의 실제 옆면에 얹음
+      E('temporalis', 'temporalis', '관자근(측두근)', '턱을 올려 입을 다물고 뒤로 당기는 씹기근. 관자놀이를 부채꼴로 덮고 광대활 안쪽을 지나 아래턱뼈 갈고리돌기에 붙음(이를 악물 때 만져짐)', 2, (() => {
+        const org = [[-142, 1530], [-148, 1553], [-136, 1577], [-110, 1591], [-84, 1585], [-69, 1562], [-66, 1534], [-71, 1512]], ins = [43, -100, 1507], gs = [];
+        for (const [y, z] of org) {
+          const o = lt(y, z, 2.5), m0 = [(o[0] + X(ins[0])) / 2, (y + ins[1]) / 2, (z + ins[2]) / 2], mm = [X(Math.max(Math.abs(m0[0]), LX(m0[1], m0[2]) + 2.5)), m0[1], m0[2]];
+          gs.push(sweep([o, mm, [X(ins[0]), ins[1], ins[2]]], { w: 27, th: 4.5, prof: 'flat', out: lateral }));
+        }
+        return mkMerge(gs);
+      })());
+      E('masseter', 'masseter', '깨물근(교근)', '턱을 힘껏 올려 음식을 씹는 가장 강한 씹기근(이를 악물면 볼 옆에서 만져짐). 광대활에서 아래턱뼈 각에 붙음', 1, lpatch((v) => ln(-142, -123, v), (v) => ln(-106, -99, v), 1445, 1497, 9));
+      E('medial_pterygoid', 'medial pterygoid', '안쪽날개근(내측익돌근)', '턱을 올리고 앞으로 내밈(깨물근과 함께 턱을 U자 모양으로 감싸 안쪽에서 당김)', 3, sweep([[X(27), -122, 1494], [X(34), -114, 1470], [X(38), -108, 1447]], { w: 14, th: 8, prof: 'flat', out: lateral }));
+      E('lateral_pterygoid', 'lateral pterygoid', '가쪽날개근(외측익돌근)', '입을 벌리고 턱을 앞·옆으로 움직임(턱관절 원판 조절)', 3, sweep([[X(28), -122, 1499], [X(36), -110, 1497], [X(43), -98, 1495]], { w: 11, th: 8, prof: 'fus', out: lateral }));
+      // ---- 뒤통수근
       E('occipitalis', 'occipitalis', '뒤통수근(후두근)', '두피를 뒤로 당김(이마근과 머리 힘줄막으로 연결)', 1, sweep([[X(30), occ.mx[1] - 2, 1506], [X(30), occ.mx[1] - 4, 1538], [X(28), occ.mx[1] - 18, 1568]], { w: 36, th: 4, prof: 'flat', out: () => [0, 1, 0] }));
-      // 씹기근
-      const ramusX = 46, cor = [X(ramusX), mdb.mn[1] + 0.58 * (mdb.mx[1] - mdb.mn[1]), mdb.mx[2] - 3];
-      const orig = [[X(66), -122, 1540], [X(70), -108, 1556], [X(70), -92, 1562], [X(68), -78, 1550], [X(66), -70, 1532]];
-      E('temporalis', 'temporalis', '관자근(측두근)', '턱을 올려 입을 다물고 뒤로 당기는 씹기근. 관자놀이 부근을 부채꼴로 덮음(이를 악물 때 만져짐)', 2, mkMerge(orig.map(o => sweep([o, [X(62), (o[1] + cor[1]) / 2, (o[2] + cor[2]) / 2 + 8], cor], { w: 14, th: 5, prof: 'fus', out: lateral }))));
-      E('masseter', 'masseter', '깨물근(교근)', '턱을 힘껏 올려 음식을 씹는 가장 강한 씹기근(이를 악물면 볼 옆에서 만져짐). 광대활에서 아래턱뼈 각에 붙음', 1, sweep([[X(58), -140, 1490], [X(57), -122, 1462], [X(51), -104, 1434]], { w: 30, th: 9, prof: 'flat', out: lateral }));
-      E('medial_pterygoid', 'medial pterygoid', '안쪽날개근(내측익돌근)', '턱을 올리고 앞으로 내밈(깨물근과 함께 턱을 U자 모양으로 감싸 안쪽에서 당김)', 3, sweep([[X(28), -130, 1496], [X(38), -118, 1468], [X(44), -106, 1442]], { w: 14, th: 8, prof: 'fus', out: lateral }));
-      E('lateral_pterygoid', 'lateral pterygoid', '가쪽날개근(외측익돌근)', '입을 벌리고 턱을 앞·옆으로 움직임(턱관절 원판 조절)', 3, sweep([[X(30), -130, 1500], [X(38), -118, 1496], [X(44), -108, 1490]], { w: 11, th: 8, prof: 'fus', out: lateral }));
     });
   }
 }
