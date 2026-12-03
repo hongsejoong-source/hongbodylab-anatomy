@@ -120,7 +120,7 @@ export function buildExtraMuscles({ get, ctr, push, merge }) {
       for (let k = 0; k < 7; k++) {
         const f = k / 6, z0 = ctrunk.zb + (0.12 + 0.42 * f) * ctrunk.dz, rise = (0.26 - 0.1 * f) * ctrunk.dz;
         const pts = []; const N = 9;
-        for (let i = 0; i <= N; i++) { const u = i / N, th = (68 - u * 140) * Math.PI / 180; pts.push(ell(z0 + rise * u, th, 0.93, sg)); }
+        for (let i = 0; i <= N; i++) { const u = i / N, th = (50 - u * 122) * Math.PI / 180; pts.push(ell(z0 + rise * u, th, 0.93, sg)); }
         gs.push(sweep(pts, { w: 24, th: 4, prof: 'flat', out: radial }));
       }
       E('internal_oblique', 'internal oblique', '배속빗근(내복사근)', '몸통을 돌리고 옆으로 굽히며 복압을 높임(배바깥빗근 아래층, 섬유가 반대 방향으로 비스듬히 주행)', 2, mkMerge(gs));
@@ -129,7 +129,7 @@ export function buildExtraMuscles({ get, ctr, push, merge }) {
       const gs = [];
       for (let k = 0; k < 6; k++) {
         const z = ctrunk.zb + (0.2 + 0.7 * k / 5) * ctrunk.dz; const pts = [];
-        for (let i = 0; i <= 9; i++) { const th = (72 - i / 9 * 146) * Math.PI / 180; pts.push(ell(z, th, 0.86, sg)); }
+        for (let i = 0; i <= 9; i++) { const th = (52 - i / 9 * 126) * Math.PI / 180; pts.push(ell(z, th, 0.86, sg)); }
         gs.push(sweep(pts, { w: 28, th: 3.5, prof: 'flat', out: radial }));
       }
       E('transversus_abdominis', 'transversus abdominis', '배가로근(복횡근)', '배를 가로로 감싸 조이는 가장 깊은 복근. 복압을 높이고 내장을 지지하며 허리를 안정시킴(코르셋 근육)', 3, mkMerge(gs));
@@ -162,13 +162,14 @@ export function buildExtraMuscles({ get, ctr, push, merge }) {
         ...['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth'].map(o => `${o} thoracic vertebra`),
         ...['first', 'second', 'third', 'fourth', 'fifth'].map(o => `${o} lumbar vertebra`)];
       const sacr = get('sacrum');
-      const spin = (n) => { const c = ctr(n); return [X(5), c[1] + 20 + 32, c[2]]; };
-      const trans = (n) => { const c = ctr(n); return [X(24), c[1] + 20 + 12, c[2]]; };
-      const S = [X(22), ctr('fifth lumbar vertebra')[1] + 34, sacr.mx[2] - 24];
+      // 척추뼈 뒤쪽 면(가시돌기 뿌리·층판) 가까이에 붙여 깊은 층에 놓음(표층·중간층 근육 아래)
+      const spin = (n) => { const g = get(n); return [X(7), g.mx[1] - 17, (g.mn[2] + g.mx[2]) / 2]; };
+      const trans = (n) => { const g = get(n); return [X(20), g.mx[1] - 27, (g.mn[2] + g.mx[2]) / 2]; };
+      const S = [X(18), get('fifth lumbar vertebra').mx[1] - 22, sacr.mx[2] - 24];
       const gs = [];
       for (let i = 0; i < lev.length - 1; i++) {
         const a = spin(lev[i]); const b = i + 2 < lev.length ? trans(lev[i + 2]) : S;
-        gs.push(sweep([a, lerp(a, b, .5).map((v, k) => k === 1 ? v + 3 : v), b], { w: 11, th: 11, prof: 'fus', out: () => [0, 1, 0] }));
+        gs.push(sweep([a, lerp(a, b, .5).map((v, k) => k === 1 ? v + 3 : v), b], { w: 10, th: 9, prof: 'fus', out: () => [0, 1, 0] }));
       }
       E('multifidus', 'multifidus', '뭇갈래근(다열근)', '척추 마디마디를 안정시키고 미세하게 회전·폄시키는 깊은 등 근육. 허리 안정성(코어)의 핵심', 3, mkMerge(gs));
     });
@@ -236,7 +237,7 @@ export function buildExtraMuscles({ get, ctr, push, merge }) {
       const BK = [K[0] * 0 + X(26.5), K[1] + 3, MZ];
       E('buccinator', 'buccinator', '볼근(협근)', '볼을 안쪽으로 눌러 씹기·빨기·불기를 도움(나팔 부는 근육). 입꼬리로 모임', 2, sweep([[X(LX(-112, MZ) - 4), -112, MZ + 1], [X(40), -138, MZ + 1], [X(33), -156, MZ], BK], { w: 27, th: 5, prof: 'flat', out: lateral }));
       // ---- 씹기근: 옆머리·광대활·아래턱뼈의 실제 옆면에 얹음
-      E('temporalis', 'temporalis', '관자근(측두근)', '턱을 올려 입을 다물고 뒤로 당기는 씹기근. 관자놀이를 부채꼴로 덮고 광대활 안쪽을 지나 아래턱뼈 갈고리돌기에 붙음(이를 악물 때 만져짐)', 2, (() => {
+      E('temporalis', 'temporalis', '관자근(측두근)', '턱을 올려 입을 다물고 뒤로 당기는 씹기근. 관자놀이를 부채꼴로 덮고 광대활 안쪽을 지나 아래턱뼈 갈고리돌기에 붙음(이를 악물 때 만져짐)', 1, (() => {
         const org = [[-142, 1530], [-148, 1553], [-136, 1577], [-110, 1591], [-84, 1585], [-69, 1562], [-66, 1534], [-71, 1512]], ins = [43, -100, 1507], gs = [];
         for (const [y, z] of org) {
           const o = lt(y, z, 2.5), m0 = [(o[0] + X(ins[0])) / 2, (y + ins[1]) / 2, (z + ins[2]) / 2], mm = [X(Math.max(Math.abs(m0[0]), LX(m0[1], m0[2]) + 2.5)), m0[1], m0[2]];

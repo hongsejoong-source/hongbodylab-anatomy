@@ -88,8 +88,13 @@ export function buildSchematic(parts) {
     g.computeBoundingBox(); const b = g.boundingBox;
     return { mn: [b.min.x, b.min.y, b.min.z], mx: [b.max.x, b.max.y, b.max.z] };
   }
+  // 신경의 층(깊이): 1 표층=피부로 나오는 가지·손발가락신경·얼굴가지, 2 중간층=팔다리 주요 줄기, 3 심층=척수신경 뿌리·갈비사이·깊은 가지·내장신경
+  const NT1 = /^S_(med_ant_cut|lat_ant_cut|superficial_radial|lat_fem_cut|post_fem_cut|sural|sup_fibular|hand_digital|hand_dorsal|foot_digital|facial)_/;
+  const NT2 = /^S_(median|ulnar|radial|musculocutaneous|axillary|femoral|sciatic|fibular|med_plantar|lat_plantar)_/;
+  const nerveTier = (id) => NT1.test(id) ? 1 : NT2.test(id) ? 2 : 3;
   function push(id, en, ko, cat, fn, geo, sideKey, extra = {}) {
     const b = boundsOf(geo);
+    if (cat === 'nerve' && extra.tier === undefined) extra = { ...extra, tier: nerveTier(id) };
     out.push({ id, en, ko, cat, fn, geometry: geo, sch: true, side: sideKey ? sideKey[0].toUpperCase() : '', mn: b.mn, mx: b.mx, ...extra });
   }
   // 간단한 결정적 난수
