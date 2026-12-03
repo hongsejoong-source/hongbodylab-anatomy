@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { buildNerveDetail } from './nerves_detail.js';
 import { buildExtraMuscles } from './muscles_extra.js';
+import { layerPath, SKIN, PLX, GSF } from './limb_layers.js';
+const LIMB_NERVES = new Set(['median', 'ulnar', 'radial', 'musculocutaneous', 'axillary', 'femoral', 'sciatic', 'fibular', 'med_ant_cut', 'lat_ant_cut', 'post_interosseous', 'superficial_radial', 'ant_interosseous', 'lat_fem_cut', 'post_fem_cut', 'sural', 'sup_fibular', 'deep_fibular', 'med_plantar', 'lat_plantar']);
 
 export function buildSchematic(parts) {
   const byEn = new Map();
@@ -111,8 +113,8 @@ export function buildSchematic(parts) {
     const H = get(`${sd} humerus`).ax, R = get(`${sd} radius`).ax, U = get(`${sd} ulna`).ax;
     const F = get(`${sd} femur`).ax, T = get(`${sd} tibia`).ax, Fi = get(`${sd} fibula`).ax;
     const side = nameKo[sd];
-    const nv = (key, en, ko, fn, pts, r) => push(`S_${key}_${sd}`, `${sd} ${en}`, `${side} ${ko}`, 'nerve', fn, tube(pts, r), sd);
-    const axilla = add(H[0], med(22), dz(-6));
+    const nv = (key, en, ko, fn, pts, r) => push(`S_${key}_${sd}`, `${sd} ${en}`, `${side} ${ko}`, 'nerve', fn, tube(LIMB_NERVES.has(key) ? layerPath(sd, pts, r, SKIN[key]) : pts, r), sd);
+    const axilla = add(H[0], med(30), ant(26), dz(-30));   // 겨드랑: 부리돌기 아래·어깨밑근 앞(겨드랑동맥 주위)
     const c5 = add(ctr('fifth cervical vertebra'), lat(14));
     const clav = add(ctr(`${sd} clavicle`), post(8), dz(-6));
     const hand = (n) => add(ctr(`${sd} ${n}`));
@@ -135,12 +137,13 @@ export function buildSchematic(parts) {
     nv('obturator', 'obturator nerve', '폐쇄신경', '넙다리 안쪽 모음근 운동, 넙다리 안쪽 피부 감각',
       [add(ctr('third lumbar vertebra'), lat(26), ant(0)), add(ctr(`${sd} hip bone`), med(25), ant(20)), add(F[0], med(32), ant(4)), add(lerp(F[0], F[1], .4), med(36))], 2.0);
     nv('sciatic', 'sciatic–tibial nerve', '궁둥신경–정강신경(좌골·경골신경)', '인체에서 가장 굵고 긴 신경. 넙다리 뒤(햄스트링)·종아리·발바닥 운동과 감각. 디스크가 눌러 좌골신경통을 일으킴',
-      [add(ctr('sacrum'), lat(30), ant(-5)), add(F[0], post(34), med(2)), add(lerp(F[0], F[1], .15), post(30)), add(lerp(F[0], F[1], .55), post(30), med(2)), add(F[1], post(30)), add(lerp(T[0], T[1], .3), post(24)), add(lerp(T[0], T[1], .75), post(22), med(8)), add(T[1], med(22), post(14)), add(ctr(`${sd} calcaneus`), ant(0), dz(-10))], 4.2);
+      [PLX(sg), GSF(sg), add(F[0], post(34), med(2)), add(lerp(F[0], F[1], .15), post(30)), add(lerp(F[0], F[1], .55), post(30), med(2)), add(F[1], post(30)), add(lerp(T[0], T[1], .3), post(24)), add(lerp(T[0], T[1], .75), post(22), med(8)), add(T[1], med(22), post(14)), add(ctr(`${sd} calcaneus`), ant(0), dz(-10))], 4.2);
     nv('fibular', 'common fibular nerve', '온종아리신경(총비골신경)', '궁둥신경에서 갈라져 종아리뼈 머리를 돌아 앞으로 가며 발목·발가락을 들어올림. 다리 꼬면 눌려 발 처짐 유발',
       [add(F[1], post(30), lat(2)), add(Fi[0], lat(10), post(4)), add(lerp(Fi[0], Fi[1], .3), lat(12), ant(4)), add(lerp(Fi[0], Fi[1], .7), lat(12), ant(10)), add(ctr(`${sd} third metatarsal bone`), dz(8))], 2.4);
     // 교감신경줄기
     const names = ['fifth cervical vertebra', 'seventh cervical vertebra', 'first thoracic vertebra', 'third thoracic vertebra', 'fifth thoracic vertebra', 'seventh thoracic vertebra', 'ninth thoracic vertebra', 'eleventh thoracic vertebra', 'first lumbar vertebra', 'third lumbar vertebra', 'fifth lumbar vertebra'];
-    const pts = names.map(n => add(ctr(n), lat(17), ant(24)));
+    // 교감신경줄기: 목은 긴목근 앞, 가슴은 갈비뼈머리 앞, 허리는 척추뼈몸통 앞가쪽 면
+    const pts = names.map(n => { const g = get(n), D = g.mx[1] - g.mn[1], f = /lumbar/.test(n) ? 0.13 : /thoracic/.test(n) ? 0.24 : 0.2, x = /lumbar/.test(n) ? 25 : 24; return [sg * x, g.mn[1] + f * D, (g.mn[2] + g.mx[2]) / 2]; });
     pts.push(add(ctr('sacrum'), lat(14), ant(18), dz(-30)));
     nv('sympathetic', 'sympathetic trunk', '교감신경줄기', '척추 양옆으로 이어진 신경절 사슬. 심박·혈압·땀·소화 등 "투쟁-도피" 반응 조절', pts, 1.7);
   }
@@ -174,7 +177,7 @@ export function buildSchematic(parts) {
       const A = add(ctr('atlas'), lat(36), ant(32), dz(4)), B = add(ctr('seventh cervical vertebra'), lat(32), ant(38), dz(-4));
       const cerv = []; for (let i = 0; i < 7; i++) cerv.push(lerp(A, B, i / 6));
       push(`S_cervical_${sd}`, `${sd} cervical lymph nodes`, `${side} 경부 림프절`, 'lymph', lymphDesc.cervical, merge(chain(cerv, 6)), sd);
-      push(`S_axillary_${sd}`, `${sd} axillary lymph nodes`, `${side} 겨드랑 림프절`, 'lymph', lymphDesc.axillary, merge(cluster('ax', '', '', '', add(H[0], med(32), dz(-8)), [34, 24, 34], 9, 6.5)), sd);
+      push(`S_axillary_${sd}`, `${sd} axillary lymph nodes`, `${side} 겨드랑 림프절`, 'lymph', lymphDesc.axillary, merge(cluster('ax', '', '', '', add(H[0], med(38), ant(24), dz(-40)), [34, 24, 34], 9, 6.5)), sd);
       const hipC = ctr(`${sd} hip bone`);
       push(`S_iliac_${sd}`, `${sd} iliac lymph nodes`, `${side} 엉덩 림프절`, 'lymph', lymphDesc.iliac, merge(chain([add(hipC, med(10), ant(34), dz(24)), add(hipC, med(18), ant(42), dz(8)), add(hipC, med(26), ant(46), dz(-10)), add(hipC, med(30), ant(40), dz(-26))], 7)), sd);
       push(`S_inguinal_${sd}`, `${sd} inguinal lymph nodes`, `${side} 샅(서혜) 림프절`, 'lymph', lymphDesc.inguinal, merge(cluster('ing', '', '', '', add(F[0], ant(22), med(14), dz(6)), [34, 12, 34], 7, 6)), sd);

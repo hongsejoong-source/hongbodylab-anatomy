@@ -1,4 +1,7 @@
 // 말초신경 세부 가지 도식 (척수신경, 갈비사이신경, 팔신경얼기 구성, 팔·다리 가지, 손가락·발가락신경, 뇌신경 가지)
+import { layerPath, SKIN, SACRUM, PLX, GSF } from './limb_layers.js';
+import { trunkLayers } from './trunk_layers.js';
+const LIMB_NERVES = new Set(['median', 'ulnar', 'radial', 'musculocutaneous', 'axillary', 'femoral', 'sciatic', 'fibular', 'med_ant_cut', 'lat_ant_cut', 'post_interosseous', 'superficial_radial', 'ant_interosseous', 'lat_fem_cut', 'post_fem_cut', 'sural', 'sup_fibular', 'deep_fibular', 'med_plantar', 'lat_plantar']);
 const ORD = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth'];
 const FINGERS = [['thumb', '엄지'], ['index finger', '집게'], ['middle finger', '가운뎃'], ['ring finger', '넷째'], ['little finger', '새끼']];
 const TOES = [['big toe', '엄지발가락'], ['second toe', '둘째발가락'], ['third toe', '셋째발가락'], ['fourth toe', '넷째발가락'], ['little toe', '새끼발가락']];
@@ -8,7 +11,10 @@ export function buildNerveDetail({ get, ctr, add, lerp, tube, merge, push }) {
   const KO = { left: '왼쪽', right: '오른쪽' };
   const has = (n) => !!get(n);
   const C = (n) => ctr(n);
-  const canal = (n) => add(C(n), [0, 20, 0]);
+  // 척주관 중심: 척추뼈 앞뒤 길이의 53% 지점(척추뼈몸통 뒷면과 고리판 사이 빈 공간)
+  const canal = (n) => { const g = get(n); return [(g.mn[0] + g.mx[0]) / 2, g.mn[1] + 0.53 * (g.mx[1] - g.mn[1]), (g.mn[2] + g.mx[2]) / 2]; };
+  const { saY, spY } = SACRUM;
+  const TL = trunkLayers(get, safe);
   const CERV = ['atlas', 'axis', 'third cervical vertebra', 'fourth cervical vertebra', 'fifth cervical vertebra', 'sixth cervical vertebra', 'seventh cervical vertebra'];
   const THOR = ORD.map(o => `${o} thoracic vertebra`);
   const LUMB = ['first', 'second', 'third', 'fourth', 'fifth'].map(o => `${o} lumbar vertebra`);
@@ -16,7 +22,7 @@ export function buildNerveDetail({ get, ctr, add, lerp, tube, merge, push }) {
   for (const sd of ['left', 'right']) {
     const sg = sd === 'left' ? 1 : -1, side = KO[sd];
     const med = (m) => [-sg * m, 0, 0], lat = (m) => [sg * m, 0, 0], ant = (m) => [0, -m, 0], post = (m) => [0, m, 0], dz = (m) => [0, 0, m];
-    const add1 = (key, en, ko, fn, pts, r) => push(`S_${key}_${sd}`, `${sd} ${en}`, `${side} ${ko}`, 'nerve', fn, tube(pts, r), sd);
+    const add1 = (key, en, ko, fn, pts, r) => push(`S_${key}_${sd}`, `${sd} ${en}`, `${side} ${ko}`, 'nerve', fn, tube(LIMB_NERVES.has(key) ? layerPath(sd, pts, r, SKIN[key]) : pts, r), sd);
     const addG = (key, en, ko, fn, list, r) => push(`S_${key}_${sd}`, `${sd} ${en}`, `${side} ${ko}`, 'nerve', fn, merge(list.map(p => tube(p, r))), sd);
     const L = (n) => get(`${sd} ${n}`);
     const arm = () => ({ H: L('humerus').ax, R: L('radius').ax, U: L('ulna').ax });
@@ -28,7 +34,8 @@ export function buildNerveDetail({ get, ctr, add, lerp, tube, merge, push }) {
       const names = [...CERV, null];
       names.forEach((n, i) => {
         const cp = n ? canal(n) : add(lerp(canal('seventh cervical vertebra'), canal('first thoracic vertebra'), .5));
-        const ex = add(cp, lat(22), dz(n ? -2 : 0));
+        const gv = n ? get(n) : null;
+        const ex = gv ? [cp[0] + sg * 22, cp[1] - 7, gv.mx[2] - 0.12 * (gv.mx[2] - gv.mn[2])] : add(cp, lat(22), ant(7));   // 척추사이구멍(위 척추뼈와의 사이)
         exitPts['C' + (i + 1)] = ex;
         add1(`C${i + 1}`, `cervical spinal nerve C${i + 1}`, `제${i + 1}목신경(C${i + 1})`, i < 4 ? '목신경얼기(C1–C4): 목·뒤통수 피부 감각, 목 근육 운동. C3–C5는 가로막신경을 이룸' : '팔신경얼기(C5–T1)를 이루어 어깨·팔·손의 감각과 운동을 담당', [cp, ex, add(ex, lat(16), ant(8), dz(-8))], 1.25);
       });
@@ -36,18 +43,20 @@ export function buildNerveDetail({ get, ctr, add, lerp, tube, merge, push }) {
     // ---------- 허리·엉치 신경
     safe('lumbar spinal', () => {
       LUMB.forEach((n, i) => {
-        const cp = canal(n), ex = add(cp, lat(24), dz(-14));
+        const g = get(n), cp = canal(n);
+        // 척추사이구멍: 위아래 척추뼈 고리뿌리 사이 = 척추뼈몸통 바로 뒤, 아래쪽 높이
+        const ex = [cp[0] + sg * 26, g.mn[1] + 0.47 * (g.mx[1] - g.mn[1]), g.mn[2] + 0.28 * (g.mx[2] - g.mn[2])];
         exitPts['L' + (i + 1)] = ex;
-        const end = i < 4 ? add(C('third lumbar vertebra'), lat(26), post(-6)) : add(C('sacrum'), lat(30), ant(-5));
-        add1(`L${i + 1}`, `lumbar spinal nerve L${i + 1}`, `제${i + 1}허리신경(L${i + 1})`, i < 4 ? '허리신경얼기(L1–L4): 넙다리신경·폐쇄신경 등으로 이어져 아랫배·넙다리 앞·안쪽을 담당' : '허리엉치신경줄기를 이뤄 궁둥신경(L4–S3)으로 합류', [cp, ex, lerp(ex, end, .6), end], 1.5);
+        const end = i < 4 ? add(C('third lumbar vertebra'), lat(26), post(-6)) : PLX(sg);
+        add1(`L${i + 1}`, `lumbar spinal nerve L${i + 1}`, `제${i + 1}허리신경(L${i + 1})`, i < 4 ? '허리신경얼기(L1–L4): 넙다리신경·폐쇄신경 등으로 이어져 아랫배·넙다리 앞·안쪽을 담당' : '허리엉치신경줄기를 이뤄 궁둥신경(L4–S3)으로 합류', (i === 4 ? [cp, ex, [sg * 36, SACRUM.saY(897) - 9, 897], end] : [cp, ex, lerp(ex, end, .6), end]), 1.5);
       });
     });
     safe('sacral spinal', () => {
-      const s = get('sacrum'); const dzS = s.mx[2] - s.mn[2]; const sc = add(C('sacrum'), lat(30), ant(-5));
+      const s = get('sacrum'); const dzS = s.mx[2] - s.mn[2]; const sc = PLX(sg);
       for (let k = 1; k <= 4; k++) {
-        const z = s.mx[2] - (0.14 + 0.19 * (k - 1)) * dzS;
-        const cp = [(s.mn[0] + s.mx[0]) / 2, canal('fifth lumbar vertebra')[1] + 6, z];
-        const ex = add(cp, lat(20 + k * 3), post(-4));
+        const z = s.mx[2] - (0.22 + 0.14 * (k - 1)) * dzS;
+        const cp = [sg * 5, (saY(z) + spY(z)) / 2, z];                 // 엉치관
+        const ex = [sg * 27, saY(z) - 4, z - 2];                         // 앞엉치뼈구멍(골반면)으로 나옴
         add1(`S${k}`, `sacral spinal nerve S${k}`, `제${k}엉치신경(S${k})`, k < 4 ? '엉치신경얼기: 궁둥신경과 음부신경 등으로 이어져 엉덩이·다리 뒤·발·골반 장기를 담당' : '골반 장기(방광·직장)의 부교감 조절, 회음 감각', [cp, ex, lerp(ex, sc, .6), k < 4 ? sc : add(C('sacrum'), lat(12), ant(30), dz(-30))], 1.4);
       }
     });
@@ -55,18 +64,31 @@ export function buildNerveDetail({ get, ctr, add, lerp, tube, merge, push }) {
     safe('intercostal', () => {
       for (let n = 1; n <= 12; n++) {
         const rb = L(`${ORD[n - 1]} rib`); if (!rb) continue;
-        const w = rb.mx[0] - rb.mn[0], x0 = sd === 'left' ? rb.mn[0] : rb.mx[0], x1 = sd === 'left' ? rb.mx[0] : rb.mn[0];
-        const h = rb.mx[1] - rb.mn[1], dzr = rb.mx[2] - rb.mn[2];
-        const F = [[0.05, 0.98], [0.45, 0.95], [0.85, 0.75], [1.0, 0.5], [0.9, 0.22], [0.6, 0.05], [0.25, 0.0]];
-        const pts = F.map(([fx, fy], i) => [x0 + (x1 - x0) * fx, rb.mn[1] + h * fy, rb.mx[2] - (i / (F.length - 1)) * dzr * 0.92 - 6]);
-        const v = canal(THOR[n - 1]); exitPts['T' + n] = add(v, lat(20));
-        add1(`T${n}`, `${n === 12 ? 'subcostal' : 'intercostal'} nerve T${n}`, n === 12 ? '갈비밑신경(T12)' : `제${n}갈비사이신경(T${n})`, '갈비뼈 아래 모서리를 따라 달리며 가슴·배 벽의 근육 운동과 피부 감각을 담당(대상포진이 띠 모양으로 생기는 이유)', [v, add(v, lat(20)), ...pts], 1.15);
+        // 갈비밑고랑: 실제 갈비뼈 아래 모서리(φ별 최저 z)의 안쪽 면을 따라 뒤→앞으로 (갈비사이 혈관 아래, 속·가장속갈비사이근 사이)
+        const rows = (TL.TRUNK.ribs[n] || []).filter(r => r[0] <= 168).sort((a, b) => b[0] - a[0]);
+        const pts = rows.map(([ph, z, r]) => TL.pc(r - 4, ph, z + 1.5, sg));
+        if (rows.length) {
+          const [ph0, z0, r0] = rows[rows.length - 1];
+          if (n <= 6) pts.push(TL.pc(r0 - 7, Math.max(16, ph0 - 9), z0 - 3, sg));   // 갈비연골 사이를 지나 복장뼈 옆(앞피부가지)
+          else {
+            // T7–T12: 갈비활 아래로 나와 배속빗근과 배가로근 사이(신경혈관면)를 따라 배곧은근집으로
+            const zEnd = { 7: 1150, 8: 1112, 9: 1072, 10: 1005, 11: 965, 12: 915 }[n];
+            for (let k = 1; k <= 5; k++) {
+              const t = k / 5, z = z0 + (zEnd - z0) * t, phL = TL.RECT.phLat ? TL.RECT.phLat(z) : 30;
+              const ph = ph0 + (phL - 3 - ph0) * t;
+              const rr = TL.trR('EiF', z, ph) - 0.6 - 5.4 - 0.3;
+              pts.push(TL.pc(k === 5 ? TL.RECT.outR(z, ph) - 7 : rr, ph, z, sg));          // 마지막: 배곧은근 뒷면으로 들어감
+            }
+          }
+        }
+        const v = canal(THOR[n - 1]), gT = get(THOR[n - 1]); exitPts['T' + n] = [v[0] + sg * 20, v[1] - 4, v[2] - 0.15 * (gT.mx[2] - gT.mn[2])];
+        add1(`T${n}`, `${n === 12 ? 'subcostal' : 'intercostal'} nerve T${n}`, n === 12 ? '갈비밑신경(T12)' : `제${n}갈비사이신경(T${n})`, '갈비뼈 아래 모서리를 따라 달리며 가슴·배 벽의 근육 운동과 피부 감각을 담당(대상포진이 띠 모양으로 생기는 이유)', [v, exitPts['T' + n], ...pts], 1.15);
       }
     });
     // ---------- 팔신경얼기 : 뿌리 → 줄기 → 다발
     safe('brachial plexus', () => {
       const { H } = arm();
-      const clav = add(C(`${sd} clavicle`), post(8), dz(-6)), axilla = add(H[0], med(22), dz(-6));
+      const clav = add(C(`${sd} clavicle`), post(8), dz(-6)), axilla = add(H[0], med(30), ant(26), dz(-30));
       const j = add(C('fifth cervical vertebra'), lat(30), ant(6), dz(-18));
       const rootPts = ['C5', 'C6', 'C7', 'C8', 'T1'].map(k => exitPts[k]);
       const tr = [add(j, [0, 0, 5]), add(j, [0, 0, -2]), add(j, [0, 0, -9])];
@@ -78,7 +100,7 @@ export function buildNerveDetail({ get, ctr, add, lerp, tube, merge, push }) {
     // ---------- 팔의 가지
     safe('arm branches', () => {
       const { H, R, U } = arm();
-      const axilla = add(H[0], med(22), dz(-6)), clav = add(C(`${sd} clavicle`), post(8), dz(-6));
+      const axilla = add(H[0], med(30), ant(26), dz(-30)), clav = add(C(`${sd} clavicle`), post(8), dz(-6));
       const sc = L('scapula');
       add1('suprascapular', 'suprascapular nerve', '어깨위신경', '가시위근·가시아래근(회전근개) 운동과 어깨관절 감각', [add(clav, med(-10), dz(8)), add(C(`${sd} scapula`), [0, 0, sc ? (sc.mx[2] - sc.mn[2]) * 0.3 : 30], post(-12)), add(C(`${sd} scapula`), [0, 18, 24])], 1.6);
       add1('long_thoracic', 'long thoracic nerve', '긴가슴신경', '앞톱니근 운동(어깨뼈 고정). 손상되면 "날개 어깨뼈"가 생김', [add(C('fifth cervical vertebra'), lat(34), ant(0), dz(-14)), add(clav, lat(5), post(10), dz(-18)), add(axilla, lat(-6), post(0), dz(-60)), add(C(`${sd} eighth rib`), lat(0), dz(8))], 1.6);
@@ -105,10 +127,10 @@ export function buildNerveDetail({ get, ctr, add, lerp, tube, merge, push }) {
     safe('leg branches', () => {
       const { F, T, Fi } = leg();
       add1('lat_fem_cut', 'lateral femoral cutaneous nerve', '가쪽넙다리피부신경', '넙다리 가쪽 피부 감각. 눌리면 허벅지 바깥이 저린 "감각이상 넙다리통증"', [add(C('second lumbar vertebra'), lat(26), post(-10)), add(C(`${sd} hip bone`), lat(sg > 0 ? -10 : 10), ant(46), dz(30)), add(F[0], lat(34), ant(22)), add(lerp(F[0], F[1], .4), lat(38), ant(12))], 1.6);
-      add1('sup_gluteal', 'superior gluteal nerve', '위볼기신경', '중간볼기근·작은볼기근 운동(걸을 때 골반 균형)', [add(C('sacrum'), lat(30), ant(-5)), add(C(`${sd} hip bone`), post(34), dz(-6)), add(C(`${sd} hip bone`), post(34), lat(40), dz(10))], 1.7);
-      add1('inf_gluteal', 'inferior gluteal nerve', '아래볼기신경', '큰볼기근 운동(일어서기·계단 오르기)', [add(C('sacrum'), lat(30), ant(-5)), add(F[0], post(38), lat(8)), add(F[0], post(48), lat(0), dz(26))], 1.7);
-      add1('post_fem_cut', 'posterior femoral cutaneous nerve', '뒤넙다리피부신경', '넙다리 뒤쪽·엉덩이 아래 피부 감각', [add(C('sacrum'), lat(30), ant(-5)), add(F[0], post(38)), add(lerp(F[0], F[1], .5), post(36)), add(F[1], post(32))], 1.4);
-      add1('pudendal', 'pudendal nerve', '음부신경', '회음부(생식기·항문) 감각과 배뇨·배변 조임근 운동', [add(C('sacrum'), lat(26), ant(-5), dz(-30)), add(C(`${sd} hip bone`), post(20), lat(-26 * sg < 0 ? 0 : 0), dz(-50)), add(C('sacrum'), lat(30), ant(60), dz(-85)), add(C('sacrum'), lat(12), ant(100), dz(-100))], 1.5);
+      add1('sup_gluteal', 'superior gluteal nerve', '위볼기신경', '중간볼기근·작은볼기근 운동(걸을 때 골반 균형)', [PLX(sg), GSF(sg, true), add(C(`${sd} hip bone`), post(34), dz(-6)), add(C(`${sd} hip bone`), post(34), lat(40), dz(10))], 1.7);
+      add1('inf_gluteal', 'inferior gluteal nerve', '아래볼기신경', '큰볼기근 운동(일어서기·계단 오르기)', [PLX(sg), GSF(sg), add(F[0], post(38), lat(8)), add(F[0], post(48), lat(0), dz(26))], 1.7);
+      add1('post_fem_cut', 'posterior femoral cutaneous nerve', '뒤넙다리피부신경', '넙다리 뒤쪽·엉덩이 아래 피부 감각', [PLX(sg), GSF(sg), add(F[0], post(38)), add(lerp(F[0], F[1], .5), post(36)), add(F[1], post(32))], 1.4);
+      add1('pudendal', 'pudendal nerve', '음부신경', '회음부(생식기·항문) 감각과 배뇨·배변 조임근 운동', [PLX(sg), GSF(sg), add(C(`${sd} hip bone`), post(20), lat(-26 * sg < 0 ? 0 : 0), dz(-50)), add(C('sacrum'), lat(30), ant(60), dz(-85)), add(C('sacrum'), lat(12), ant(100), dz(-100))], 1.5);
       add1('sural', 'sural nerve', '장딴지신경(비복신경)', '종아리 뒤·가쪽과 발 바깥쪽 피부 감각', [add(F[1], post(30)), add(lerp(T[0], T[1], .35), post(28), lat(2)), add(lerp(T[0], T[1], .8), post(18), lat(14)), add(T[1], lat(20), post(10)), add(C(`${sd} fifth metatarsal bone`), dz(8))], 1.5);
       add1('sup_fibular', 'superficial fibular nerve', '얕은종아리신경', '종아리 가쪽 근육(긴·짧은종아리근) 운동과 발등 감각', [add(Fi[0], lat(12), post(2)), add(lerp(Fi[0], Fi[1], .4), lat(14), ant(6)), add(lerp(Fi[0], Fi[1], .85), lat(10), ant(14)), add(C(`${sd} second metatarsal bone`), dz(10))], 1.5);
       add1('deep_fibular', 'deep fibular nerve', '깊은종아리신경', '발목·발가락을 들어올리는 앞쪽 근육 운동, 첫째·둘째 발가락 사이 감각', [add(Fi[0], lat(10), ant(4)), add(lerp(T[0], T[1], .5), lat(8), ant(26)), add(T[1], ant(22), dz(8)), add(C(`${sd} first metatarsal bone`), dz(10), lat(-4))], 1.4);
@@ -157,7 +179,8 @@ export function buildNerveDetail({ get, ctr, add, lerp, tube, merge, push }) {
     });
     // ---------- 내장신경
     safe('splanchnic', () => {
-      const pts = [add(C('fifth thoracic vertebra'), lat(17), ant(24)), add(C('eighth thoracic vertebra'), lat(20), ant(26)), add(C('eleventh thoracic vertebra'), lat(14), ant(34)), add(C('first lumbar vertebra'), lat(6), ant(46))];
+      const sy = (n, f, x) => { const g = get(n); return [sg * x, g.mn[1] + f * (g.mx[1] - g.mn[1]), (g.mn[2] + g.mx[2]) / 2]; };
+      const pts = [sy('fifth thoracic vertebra', .2, 22), sy('eighth thoracic vertebra', .1, 18), sy('eleventh thoracic vertebra', .02, 12), add(sy('first lumbar vertebra', 0, 6), ant(8))];
       add1('splanchnic', 'greater splanchnic nerve', '큰내장신경', '교감신경줄기에서 나와 복강신경얼기로 가서 위·간·장의 혈류와 운동을 조절', pts, 1.3);
     });
   }
