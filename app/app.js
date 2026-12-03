@@ -1,3 +1,4 @@
+import { initTrigger } from './trigger.js';
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/three/controls/OrbitControls.js';
 import { buildSchematic } from './schematic.js';
@@ -43,6 +44,7 @@ root.position.set(0, -8.3, -1.0);
 scene.add(root); root.updateMatrixWorld(true);
 
 let dirty = true;
+let trig = null;
 const markDirty = () => { dirty = true; };
 controls.addEventListener('change', markDirty);
 
@@ -302,11 +304,11 @@ function applyState() {
     m.visible = vis; if (!vis) continue;
     const mat = m.material;
     let op = l.op;
-    const sel = id === state.selected;
+    const sel = id === state.selected || (state.tpIds && state.tpIds.has(id));
     // 뼈 이외(근육·신경·림프 등)를 선택했을 때는 뼈를 흐리게 하지 않고 선명하게 유지
     const keepBone = p.cat === 'bone' && partById.get(state.selected)?.cat !== 'bone';
     const isPin = pinned.has(id);
-    if (dimSel && !sel && !keepBone && !isPin) op *= 0.12;
+    if (dimSel && !sel && !keepBone && !isPin) op *= state.tpIds ? 0.3 : 0.12;   // 트리거 포인트 보기에서는 몸 윤곽이 보이도록 덜 흐리게
     mat.opacity = op; mat.transparent = op < 0.995; mat.depthWrite = op > 0.5;
     if (m.userData.mu) m.userData.mu.uTend.value = (sel || isPin) ? 0.3 : 1;
     if (sel) { mat.color.setRGB(1, 0.78, 0.18); mat.emissive.setRGB(0.55, 0.3, 0); }
@@ -328,7 +330,7 @@ let activeLabel = null;
 function sysName(p) { return SYS[p.cat] || ['', '']; }
 function select(id, opts = {}) {
   state.selected = id; state.hover = null;
-  if (!id) { $('info').classList.add('hidden'); clearActive(); applyState(); return; }
+  if (!id) { $('info').classList.add('hidden'); clearActive(); applyState(); trig && trig.onSelect(null); return; }
   const p = partById.get(id), l = layerOf.get(id);
   if (!meshes.has(id)) { l.on = true; syncLayerUI(); ensureLayer(l).then(() => select(id, opts)); return; }
   if (!l.on) { l.on = true; syncLayerUI(); }
@@ -349,6 +351,7 @@ function select(id, opts = {}) {
   showActive(id);
   applyState();
   if (opts.focus) focusPart(id);
+  trig && trig.onSelect(id);
 }
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -480,6 +483,7 @@ function pick(cx, cy) {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   const saved = new Map();
   for (const m of meshes.values()) if (m.visible) { saved.set(m, m.material); m.material = m.userData.pickMat; }
+  const tg = trig && trig.group, tgv = tg && tg.visible; if (tg) tg.visible = false;
   const oldBg = scene.background; scene.background = null;
   const oc = new THREE.Color(); renderer.getClearColor(oc); const oa = renderer.getClearAlpha();
   renderer.setClearColor(0x000000, 1);
@@ -489,6 +493,7 @@ function pick(cx, cy) {
   renderer.setRenderTarget(null); camera.clearViewOffset();
   renderer.setClearColor(oc, oa); scene.background = oldBg;
   for (const [m, mat] of saved) m.material = mat;
+  if (tg) tg.visible = tgv;
   const idx = pickBuf[0] | (pickBuf[1] << 8) | (pickBuf[2] << 16);
   return idx ? idList[idx - 1] : null;
 }
@@ -498,6 +503,7 @@ canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clie
 canvas.addEventListener('pointerup', (e) => {
   if (!down) return; const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y); const dt = performance.now() - down.t; down = null;
   if (moved > 5 || dt > 600 || e.button !== 0) return;
+  if (trig && trig.hit(e.clientX, e.clientY)) return;
   const id = pick(e.clientX, e.clientY);
   select(id);
 });
@@ -626,6 +632,7 @@ function frame(now) {
     if (t >= 1) anim = null; dirty = true;
   }
   if (controls.update()) dirty = true;
+  if (trig && trig.tick(now)) dirty = true;
   if (!dirty) return; dirty = false;
   _o.copy(camera.position).sub(controls.target);
   head.position.copy(camera.position).add(new THREE.Vector3(6, 10, 4)); head.target.position.copy(controls.target);
@@ -654,7 +661,10 @@ async function init() {
   loadingEl.classList.add('done');
   applyState(); markDirty();
   requestAnimationFrame(frame);
-  window.__anat = { scene, camera, controls, meshes, state, select, LAYERS, partById, PARTS, renderer };
+  trig = initTrigger({ root, meshes, partById, PARTS, select, markDirty, flyTo, camera, controls, getSelected: () => state.selected,
+    setHighlight: (ids) => { state.tpIds = ids && ids.length ? new Set(ids) : null; applyState(); },
+    ensure: async (id) => { if (meshes.has(id)) return; const l = layerOf.get(id); if (!l) return; l.on = true; syncLayerUI(); await ensureLayer(l); } });
+  window.__anat = { scene, camera, controls, meshes, state, select, LAYERS, partById, PARTS, renderer, trig };
 }
 init().catch(e => { $('loadText').textContent = '오류: ' + e.message; console.error(e); });
 requestAnimationFrame(frame);

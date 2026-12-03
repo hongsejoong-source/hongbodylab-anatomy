@@ -105,3 +105,30 @@ svg#leaders circle{fill:var(--acc);stroke:#000;stroke-width:1}
   .lab b{font-size:calc(13px*var(--fs))}
   #tip{display:none!important}
 }
+/* 트리거 포인트 */
+#tpSec summary{list-style:none;cursor:pointer}
+#tpSec summary::-webkit-details-marker{display:none}
+#tpSec summary h3{display:flex;align-items:center;gap:6px}
+#tpSec summary h3::before{content:'▸';color:var(--acc);transition:.15s}
+#tpSec[open] summary h3::before{transform:rotate(90deg)}
+.grp2{display:flex;gap:4px;margin:8px 0}
+.grp2 button{flex:1;padding:5px 4px;font-size:calc(12.5px*var(--fs))}
+#tpList{max-height:340px;overflow:auto}
+.tpGrp{font-size:calc(11.5px*var(--fs));color:var(--sub);margin:8px 2px 3px;font-weight:700}
+.tpItem{display:flex;gap:6px;align-items:center;padding:4px 7px;border-radius:6px;cursor:pointer;font-size:calc(13px*var(--fs))}
+.tpItem:hover{background:rgba(255,255,255,.1)}
+.tpItem.on{background:rgba(255,60,60,.22);outline:1px solid rgba(255,80,80,.6)}
+.tpItem i{width:8px;height:8px;border-radius:50%;background:#ff3b3b;flex:none;box-shadow:0 0 5px #ff3b3b}
+.tpItem em{opacity:.5;font-style:normal;font-size:calc(10.5px*var(--fs));margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
+#iTP{margin-top:10px;border-top:1px solid var(--line);padding-top:10px;font-size:calc(13px*var(--fs));line-height:1.5}
+#iTP.hidden{display:none}
+.tpHead{font-weight:800;color:#ff6b5b;margin-bottom:6px}
+.tpLeg{display:flex;gap:10px;flex-wrap:wrap;font-size:calc(11.5px*var(--fs));color:var(--sub);margin-bottom:6px}
+.tpLeg i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.tpLeg .lx{background:#ff1a1a;box-shadow:0 0 0 2px #fff inset}
+.tpLeg .lc{background:#d90d12}
+.tpLeg .ls{background:radial-gradient(circle,#f22 30%,transparent 34%) 0 0/4px 4px}
+#iTP dl{margin:0}
+#iTP dt{font-weight:700;color:var(--acc);margin-top:6px}
+#iTP dd{margin:2px 0 0}
+.tpSrc{font-size:calc(10.5px*var(--fs));color:var(--sub);margin-top:8px}

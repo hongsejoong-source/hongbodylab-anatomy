@@ -55,6 +55,13 @@
   <h3>계통 <small>Systems</small></h3>
   <div id="layers"></div>
 
+  <details id="tpSec">
+    <summary><h3>트리거 포인트 <small>Trigger points</small></h3></summary>
+    <p class="hint">열면 근육별 트리거 포인트(●)가 표시돼요. 근육을 고르면 연관통(방사통) 영역이 나타납니다 — <b style="color:#ff4a4a">진한 빨강</b> 주 통증, <b style="color:#ff6a5a">점묘</b> 퍼지는 통증.</p>
+    <div class="grp2" id="tpSide"><button data-s="L">왼쪽</button><button data-s="R">오른쪽</button><button data-s="B" class="on">양쪽</button></div>
+    <div id="tpList"></div>
+  </details>
+
   <h3>단면 <small>Cross-section</small></h3>
   <div class="clip">
     <label><input type="checkbox" id="clipOn"> 단면 자르기</label>
@@ -82,6 +89,7 @@
   <div id="iEn"></div>
   <p id="iFn"></p>
   <p id="iNote"></p>
+  <div id="iTP" class="hidden"></div>
   <div class="row">
     <button id="bPin">📌 라벨 고정</button>
     <button id="bFocus">🎯 확대</button>
