@@ -9,6 +9,8 @@ X0,X1,DX=-80,80,4; Z0,Z1,DZ=1400,1650,4
 nx=(X1-X0)//DX+1; nz=(Z1-Z0)//DZ+1
 env=np.full((nz,nx),np.nan)
 names=[]
+TX1=80; tnx=TX1//4+1; TY0,TY1=-190,50; tny=(TY1-TY0)//4+1
+top=np.full((tny,tnx),np.nan)
 Y0,Y1,DY=-190,-30,4; ny=(Y1-Y0)//DY+1
 lat=np.full((nz,ny),np.nan)
 for p in d:
@@ -23,6 +25,11 @@ for p in d:
     # 두개골 내부 장기(뇌 등)는 제외: 얼굴 앞쪽 표면을 정의하는 부위만
     if p['pk']=='organ' and not any(k in p['en'] for k in('sclera','gingiva','tooth','nose','nasal','lip','eye','cornea','tongue','eyebrow','tarsal','eyelid','conjunctiva')): continue
     names.append(p['en'])
+    if p['pk']=='bone':
+        for x,y,z in v:
+            if z>1450 and TY0<=y<=TY1:
+                a=int((y-TY0)/4+.5); b=int(abs(x)/4+.5)
+                if b<tnx and (np.isnan(top[a,b]) or z>top[a,b]): top[a,b]=z
     for x,y,z in v[sel]:
         i=int((z-Z0)/DZ+.5); j=int((x-X0)/DX+.5)
         if y>-100: j=-1
@@ -43,11 +50,18 @@ for _ in range(80):
     pad=np.pad(lat,1,constant_values=np.nan); st=np.stack([pad[a:a+nz,b:b+ny] for a in range(3) for b in range(3)])
     avg=np.nanmean(st,axis=0); lat[m]=avg[m]
 lat=np.nan_to_num(lat,nan=40)
+for _ in range(80):
+    m=np.isnan(top)
+    if not m.any(): break
+    pad=np.pad(top,1,constant_values=np.nan); st=np.stack([pad[a:a+tny,b:b+tnx] for a in range(3) for b in range(3)])
+    avg=np.nanmean(st,axis=0); top[m]=avg[m]
+top=np.nan_to_num(top,nan=1500)
+pad=np.pad(top,1,mode='edge'); top=(pad[1:-1,1:-1]*4+pad[:-2,1:-1]+pad[2:,1:-1]+pad[1:-1,:-2]+pad[1:-1,2:])/8
 for _ in range(1):
     pad=np.pad(lat,1,mode='edge'); lat=(pad[1:-1,1:-1]*4+pad[:-2,1:-1]+pad[2:,1:-1]+pad[1:-1,:-2]+pad[1:-1,2:])/8
 for _ in range(2):
     pad=np.pad(env,1,mode='edge'); env=(pad[1:-1,1:-1]*4+pad[:-2,1:-1]+pad[2:,1:-1]+pad[1:-1,:-2]+pad[1:-1,2:])/8
-open('app/face_surface.js','w').write('// tools/face_surface.py 로 생성 — 얼굴 높이지도(mm). y: 행=z, 열=x(앞면 y) / lat: 행=z, 열=y(옆면 x)\nexport const FACE={x0:%d,dx:%d,z0:%d,dz:%d,nx:%d,nz:%d,y:%s,\ny0:%d,dy:%d,ny:%d,lat:%s};\n'%(X0,DX,Z0,DZ,nx,nz,json.dumps([round(float(v),1) for v in env.ravel()]),Y0,DY,ny,json.dumps([round(float(v),1) for v in lat.ravel()])))
+open('app/face_surface.js','w').write('// tools/face_surface.py 로 생성 — 얼굴 높이지도(mm). y: 행=z,열=x(앞면 y) / lat: 행=z,열=y(옆면 x) / top: 행=y,열=x(머리 윗면 z)\nexport const FACE={x0:%d,dx:%d,z0:%d,dz:%d,nx:%d,nz:%d,y:%s,\ny0:%d,dy:%d,ny:%d,lat:%s,\ntx1:%d,ty0:%d,tnx:%d,tny:%d,top:%s};\n'%(X0,DX,Z0,DZ,nx,nz,json.dumps([round(float(v),1) for v in env.ravel()]),Y0,DY,ny,json.dumps([round(float(v),1) for v in lat.ravel()]),TX1,TY0,tnx,tny,json.dumps([round(float(v),1) for v in top.ravel()])))
 # 미리보기: 몇 줄 출력
 for z in (1620,1560,1520,1500,1480,1460,1440,1420):
     i=(z-Z0)//DZ; print(z,[round(env[i,(x-X0)//DX]) for x in(-60,-40,-20,0,20,40,60)])

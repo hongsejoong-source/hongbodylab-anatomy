@@ -17,7 +17,7 @@ export function buildExtraMuscles({ get, ctr, push, merge }) {
     let P = pts.map(V);
     if (o.bow && P.length === 2) { const m = P[0].clone().lerp(P[1], .5); const d = (o.out ? V(o.out(m.toArray())) : new THREE.Vector3(0, -1, 0)); m.addScaledVector(d, o.bow); P = [P[0], m, P[1]]; }
     const curve = new THREE.CatmullRomCurve3(P, closed, 'centripetal');
-    const pos = [], idx = [];
+    const pos = [], idx = [], fibA = [], endA = [];
     const rings = closed ? n : n + 1;
     const up = new THREE.Vector3();
     for (let i = 0; i < rings; i++) {
@@ -33,7 +33,7 @@ export function buildExtraMuscles({ get, ctr, push, merge }) {
       for (let j = 0; j < seg; j++) {
         const a = (j / seg) * Math.PI * 2;
         const q = c.clone().addScaledVector(Wd, Math.cos(a) * w / 2 * s).addScaledVector(Tn, Math.sin(a) * th / 2 * s);
-        pos.push(q.x, q.y, q.z);
+        pos.push(q.x, q.y, q.z); fibA.push(T.x, T.y, T.z); endA.push(closed || o.tend === false ? 0 : Math.abs(2 * t - 1));
       }
     }
     for (let i = 0; i < (closed ? rings : rings - 1); i++) for (let j = 0; j < seg; j++) {
@@ -43,9 +43,36 @@ export function buildExtraMuscles({ get, ctr, push, merge }) {
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+    g.setAttribute('aFib', new THREE.BufferAttribute(new Float32Array(fibA), 3)); g.setAttribute('aEnd', new THREE.BufferAttribute(new Float32Array(endA), 1));
     g.setIndex(idx); g.computeVertexNormals();
     return g;
   }
+    // 표면에 붙는 두께 있는 판(닫힌 껍질)
+    function shell(fn, nu = 10, nv = 10, tendU = false) {
+      const pos = [], F = (nu + 1) * (nv + 1);
+      const fr = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const r = fn(i / nu, j / nv); fr.push(r); }
+      for (const r of fr) pos.push(r[0], r[1], r[2]);
+      for (const r of fr) pos.push(r[3], r[4], r[5]);
+      const id = (i, j) => j * (nu + 1) + i, idx = [];
+      const quad = (a, b, c, d) => idx.push(a, b, c, a, c, d);
+      for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { quad(id(i, j), id(i + 1, j), id(i + 1, j + 1), id(i, j + 1)); quad(F + id(i, j + 1), F + id(i + 1, j + 1), F + id(i + 1, j), F + id(i, j)); }
+      const side = (p, q) => quad(q, p, F + p, F + q);
+      for (let i = 0; i < nu; i++) { side(id(i, 0), id(i + 1, 0)); side(id(i + 1, nv), id(i, nv)); }
+      for (let j = 0; j < nv; j++) { side(id(nu, j), id(nu, j + 1)); side(id(0, j + 1), id(0, j)); }
+      let vol = 0; for (let t = 0; t < idx.length; t += 3) { const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3; vol += pos[a] * (pos[b + 1] * pos[c + 2] - pos[b + 2] * pos[c + 1]) - pos[a + 1] * (pos[b] * pos[c + 2] - pos[b + 2] * pos[c]) + pos[a + 2] * (pos[b] * pos[c + 1] - pos[b + 1] * pos[c]); }
+      if (vol < 0) for (let t = 0; t < idx.length; t += 3) { const x = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = x; }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setIndex(idx); g.computeVertexNormals();
+      const fib = new Float32Array(F * 6), end = new Float32Array(F * 2);
+      for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+        const a0 = fr[Math.max(0, j - 1) * (nu + 1) + i], a1 = fr[Math.min(nv, j + 1) * (nu + 1) + i];
+        let dx = a1[0] - a0[0], dy = a1[1] - a0[1], dz = a1[2] - a0[2]; const l = Math.hypot(dx, dy, dz) || 1;
+        const k = j * (nu + 1) + i, e = tendU ? Math.abs(2 * i / nu - 1) : Math.abs(2 * j / nv - 1);
+        for (const base of [0, F]) { fib.set([dx / l, dy / l, dz / l], (base + k) * 3); end[base + k] = e; }
+      }
+      g.setAttribute('aFib', new THREE.BufferAttribute(fib, 3)); g.setAttribute('aEnd', new THREE.BufferAttribute(end, 1));
+      return g;
+    }
+
   const mkMerge = (gs) => { for (const g of gs) { if (!g.index) throw new Error('no index'); } return merge(gs); };
   const emit = (key, en, ko, fn, tier, geo, sd) => push(`M_${key}${sd ? '_' + sd : ''}`, sd ? `${sd} ${en}` : en, sd ? `${KO[sd]} ${ko}` : ko, 'muscle', fn, geo, sd || '', { tier });
   const norm2 = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l, 0]; };
@@ -138,17 +165,33 @@ export function buildExtraMuscles({ get, ctr, push, merge }) {
     safe('latissimus dorsi', () => {
       const H = L('humerus').ax, hip = L('hip bone');
       const ins = add(H[0], [0, -12, 0], [-sg * 10, 0, 0], [0, 0, -34]);
-      const sp = (n, dy = 40) => [X(6), ctr(n)[1] + 20 + dy, ctr(n)[2]];
+      const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
       const hx = (f) => sg > 0 ? hip.mn[0] + f * (hip.mx[0] - hip.mn[0]) : hip.mx[0] - f * (hip.mx[0] - hip.mn[0]);
-      const ors = [sp('eighth thoracic vertebra'), sp('tenth thoracic vertebra'), sp('twelfth thoracic vertebra'), sp('second lumbar vertebra'), sp('fourth lumbar vertebra', 34),
-        [hx(0.3), hip.mx[1] - 8, hip.mx[2] - 4], [hx(0.62), hip.mn[1] + 0.8 * (hip.mx[1] - hip.mn[1]), hip.mx[2] - 4]];
-      const gs = ors.map((o, i) => {
-        const m = lerp(o, ins, 0.5), d = radial(m);
-        const mid = [m[0] + d[0] * 26, m[1] + d[1] * 26, m[2] + 4];
-        const q = lerp(o, ins, 0.82); const d2 = radial(q);
-        return sweep([o, mid, [q[0] + d2[0] * 14, q[1] + d2[1] * 14, q[2]], ins], { w: 26, th: 5, prof: 'flat', out: radial });
-      });
-      E('latissimus_dorsi', 'latissimus dorsi', '넓은등근(광배근)', '팔을 뒤·아래로 당기고 안쪽으로 돌리는 등에서 가장 넓은 근육(턱걸이·노 젓기). 등허리 중앙과 엉덩뼈에서 시작해 위팔뼈에 붙음', 1, mkMerge(gs));
+      const spn = (n) => { const g = get(n); return [X(7), g.mx[1] + 3, (g.mn[2] + g.mx[2]) / 2]; };   // 가시돌기 끝(등허리근막)
+      const rib = (n) => { const g = L(n), z = (g.mn[2] + g.mx[2]) / 2; return ell(z, 40 * Math.PI / 180, 1.0, sg); };            // 아래 갈비뼈 뒤가쪽
+      // 시작점 곡선: 가슴등뼈 7번 → 허리뼈 5번(척추선) → 엉덩뼈능선 → 아래 갈비뼈(뒤가쪽 톱니)
+      const O = [spn('seventh thoracic vertebra'), spn('ninth thoracic vertebra'), spn('eleventh thoracic vertebra'), spn('first lumbar vertebra'), spn('third lumbar vertebra'), spn('fifth lumbar vertebra'),
+        [hx(0.28), hip.mx[1] - 6, hip.mx[2] - 6], [hx(0.55), hip.mn[1] + 0.82 * (hip.mx[1] - hip.mn[1]), hip.mx[2] - 4], [hx(0.8), hip.mn[1] + 0.55 * (hip.mx[1] - hip.mn[1]), hip.mx[2] - 8],
+        rib('twelfth rib'), rib('eleventh rib'), rib('tenth rib')];
+      const oc = new THREE.CatmullRomCurve3(O.map(V), false, 'centripetal');
+      const proj = (c) => { // 몸통 타원 표면으로 투영(등·옆구리에 밀착)
+        const dx = c[0], dy = c[1] - ctrunk.cy, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l;
+        const A = aAt(c[2]) * 1.02, B = ctrunk.b * 1.02, r = 1 / Math.sqrt((ux / A) ** 2 + (uy / B) ** 2);
+        return [ux * r, ctrunk.cy + uy * r, c[2], ux, uy];
+      };
+      const geo = shell((u, v) => {
+        const o = oc.getPointAt(u).toArray();
+        const ii = [ins[0], ins[1] + (u - 0.5) * 4, ins[2] + (0.5 - u) * 22]; // 힘줄이 위팔뼈 고랑에 납작하게 붙음
+        const ch = [o[0] + (ii[0] - o[0]) * v, o[1] + (ii[1] - o[1]) * v, o[2] + (ii[2] - o[2]) * v];
+        const pj = proj(ch), w = sm(0.5, 0.92, v);
+        const px = pj[0] + (ch[0] - pj[0]) * w, py = pj[1] + (ch[1] - pj[1]) * w, pz = ch[2];
+        const d = norm2(px, py - ctrunk.cy);
+        // 두께: 시작부는 얇은 힘줄막(등허리근막), 가운데 근복은 두껍고, 위팔 쪽은 다시 납작한 힘줄
+        const th = 6.5 * (0.22 + 0.78 * sm(0.04, 0.45, v) * (1 - 0.7 * sm(0.78, 1, v))) * (0.55 + 0.45 * Math.pow(Math.sin(Math.PI * Math.min(0.999, Math.max(0.001, u))), 0.4));
+        return [px + d[0] * th, py + d[1] * th, pz, px - d[0] * 0.5, py - d[1] * 0.5, pz];
+      }, 28, 26, false);
+      // 시작부(등허리근막)와 위팔 힘줄은 희게
+      E('latissimus_dorsi', 'latissimus dorsi', '넓은등근(광배근)', '팔을 뒤·아래로 당기고 안쪽으로 돌리는 등에서 가장 넓은 근육(턱걸이·노 젓기). 등허리근막·엉덩뼈능선·아래 갈비뼈에서 시작해 어깨뼈 아래각을 덮고 위팔뼈 앞쪽 고랑에 붙음', 1, geo);
     });
     // ---------- 허리네모근(요방형근)
     safe('quadratus lumborum', () => {
@@ -181,26 +224,11 @@ export function buildExtraMuscles({ get, ctr, push, merge }) {
       const bil = (arr, w, h, gx, gy) => { gx = Math.min(w - 1.001, Math.max(0, gx)); gy = Math.min(h - 1.001, Math.max(0, gy)); const i = Math.floor(gx), j = Math.floor(gy), fx = gx - i, fy = gy - j; const a = arr[j * w + i], b = arr[j * w + i + 1], c = arr[(j + 1) * w + i], d = arr[(j + 1) * w + i + 1]; return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy; };
       const FY = (x, z) => bil(FACE.y, FACE.nx, FACE.nz, (Math.abs(x) - FACE.x0) / FACE.dx, (z - FACE.z0) / FACE.dz);   // 앞면 y
       const LX = (y, z) => bil(FACE.lat, FACE.ny, FACE.nz, (y - FACE.y0) / FACE.dy, (z - FACE.z0) / FACE.dz);          // 옆면 x(왼쪽 기준)
+      const TZ = (x, y) => bil(FACE.top, FACE.tnx, FACE.tny, Math.abs(x) / 4, (y - FACE.ty0) / 4);   // 머리 윗면 z
       const sf = (x, z, off = 3) => [X(x), FY(x, z) - off, z];           // 앞면 위 점
       const lt = (y, z, off = 3) => [X(LX(y, z) + off), y, z];           // 옆면 위 점
       const front = () => [0, -1, 0], lateral = () => [sg, 0, 0];
       const bump = (u, v, floor = 0.4) => floor + (1 - floor) * Math.pow(Math.sin(Math.PI * u) * Math.sin(Math.PI * v), 0.5);
-      // 표면에 붙는 두께 있는 판(닫힌 껍질)
-      function shell(fn, nu = 10, nv = 10) {
-        const pos = [], F = (nu + 1) * (nv + 1);
-        const fr = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const r = fn(i / nu, j / nv); fr.push(r); }
-        for (const r of fr) pos.push(r[0], r[1], r[2]);
-        for (const r of fr) pos.push(r[3], r[4], r[5]);
-        const id = (i, j) => j * (nu + 1) + i, idx = [];
-        const quad = (a, b, c, d) => idx.push(a, b, c, a, c, d);
-        for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { quad(id(i, j), id(i + 1, j), id(i + 1, j + 1), id(i, j + 1)); quad(F + id(i, j + 1), F + id(i + 1, j + 1), F + id(i + 1, j), F + id(i, j)); }
-        const side = (p, q) => quad(q, p, F + p, F + q);
-        for (let i = 0; i < nu; i++) { side(id(i, 0), id(i + 1, 0)); side(id(i + 1, nv), id(i, nv)); }
-        for (let j = 0; j < nv; j++) { side(id(nu, j), id(nu, j + 1)); side(id(0, j + 1), id(0, j)); }
-        let vol = 0; for (let t = 0; t < idx.length; t += 3) { const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3; vol += pos[a] * (pos[b + 1] * pos[c + 2] - pos[b + 2] * pos[c + 1]) - pos[a + 1] * (pos[b] * pos[c + 2] - pos[b + 2] * pos[c]) + pos[a + 2] * (pos[b] * pos[c + 1] - pos[b + 1] * pos[c]); }
-        if (vol < 0) for (let t = 0; t < idx.length; t += 3) { const x = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = x; }
-        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
-      }
       // 앞면 판: (x범위 함수, z범위) / 옆면 판: (y범위 함수, z범위)
       const fpatch = (xa, xb, z0, z1, T, off = 1.5) => shell((u, v) => { const z = z0 + (z1 - z0) * v, x = xa(v) + (xb(v) - xa(v)) * u, y = FY(x, z) - off, th = T * bump(u, v); return [X(x), y - th, z, X(x), y + 0.5, z]; });
       const lpatch = (ya, yb, z0, z1, T, off = 1.5) => shell((u, v) => { const z = z0 + (z1 - z0) * v, y = ya(v) + (yb(v) - ya(v)) * u, x = LX(y, z) + off, th = T * bump(u, v); return [X(x + th), y, z, X(x - 0.5), y, z]; });
@@ -209,13 +237,13 @@ export function buildExtraMuscles({ get, ctr, push, merge }) {
       const mz = (x, z, o) => sf(x, z, o);
 
       // ---- 눈둘레근: 눈확(안와) 테두리를 감싸는 고리, 안쪽은 코쪽 인대에 붙음
-      const OC = [31, 1518], ring = [];
-      for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2; ring.push(sf(OC[0] + 22 * Math.cos(a), OC[1] + 19.5 * Math.sin(a), 2.5)); }
-      E('orbicularis_oculi', 'orbicularis oculi', '눈둘레근(안륜근)', '눈을 감고 깜박이게 함(눈 주위를 둘러싼 고리 모양 근육). 안면신경마비 때 눈이 감기지 않음', 1, sweep(ring, { w: 11, th: 4, prof: 'flat', closed: true, out: front }));
+      const OC = [31, 1518], ring = [], lid = [];
+      for (let i = 0; i < 32; i++) { const a = i / 32 * Math.PI * 2; ring.push(sf(OC[0] + 23 * Math.cos(a), OC[1] + 20.5 * Math.sin(a), 2.2)); lid.push(sf(OC[0] + 13 * Math.cos(a), OC[1] + 6.5 * Math.sin(a), 1.2)); }
+      E('orbicularis_oculi', 'orbicularis oculi', '눈둘레근(안륜근)', '눈을 감고 깜박이게 함. 눈확 테두리를 두르는 넓은 고리(눈확부)와 눈꺼풀 속의 얇은 고리(눈꺼풀부)로 이루어짐. 안면신경마비 때 눈이 감기지 않음', 1, mkMerge([sweep(ring, { w: 17, th: 3.2, prof: 'flat', closed: true, seg: 10, n: 40, out: front }), sweep(lid, { w: 8, th: 2.6, prof: 'flat', closed: true, seg: 8, n: 32, out: front })]));
       // ---- 이마근: 눈썹 피부에서 시작해 이마를 덮고 위로 머리 힘줄막으로 이어짐
-      E('frontalis', 'frontalis', '이마근(전두근)', '눈썹을 올리고 이마에 가로 주름을 만듦(놀란 표정)', 1, fpatch(() => 1.5, (v) => ln(46, 56, v), 1540, 1612, 4));
+      E('frontalis', 'frontalis', '이마근(전두근)', '눈썹을 올리고 이마에 가로 주름을 만듦(놀란 표정)', 1, fpatch(() => 1.2, (v) => 36 + 22 * Math.sin(Math.min(1, v * 1.15) * Math.PI / 2) - 8 * v * v, 1541, 1606, 3.6));
       // ---- 눈살근 / 눈썹주름근: 콧뼈·눈썹활에서 미간 피부로, 이마근·눈둘레근과 맞닿음
-      E('procerus', 'procerus', '눈살근(비근근)', '미간 피부를 아래로 당겨 콧등에 가로 주름을 만듦', 1, sweep([sf(3, 1506, 2), sf(3.5, 1524, 2.5), sf(4, 1543, 2.5)], { w: 6.5, th: 4, prof: 'flat', out: front }));
+      E('procerus', 'procerus', '눈살근(비근근)', '미간 피부를 아래로 당겨 콧등에 가로 주름을 만듦. 콧뼈에서 미간으로 올라가며 이마근과 이어짐', 1, fpatch(() => 0.8, (v) => 2.5 + 8 * v, 1512, 1543, 3.2, 1.5));
       E('corrugator_supercilii', 'corrugator supercilii', '눈썹주름근', '눈썹을 안쪽·아래로 모아 미간 주름을 만듦(찡그림·걱정)', 1, sweep([sf(7, 1535, 2.5), sf(20, 1543, 3), sf(34, 1547, 3)], { w: 8, th: 4, prof: 'flat', out: front }));
       // ---- 코 주변
       E('nasalis', 'nasalis', '코근(비근)', '콧구멍(콧방울)을 넓히거나 좁힘(숨을 크게 들이쉴 때 콧방울이 벌어짐)', 1, sweep([sf(18, 1484, 3), sf(10, 1494, 3.5), sf(3, 1503, 3)], { w: 9, th: 3.5, prof: 'flat', out: front }));
@@ -225,6 +253,17 @@ export function buildExtraMuscles({ get, ctr, push, merge }) {
       E('zygomaticus_minor', 'zygomaticus minor', '작은광대근', '윗입술을 위로 올려 미소·표정을 만듦', 1, sweep([sf(41, 1497, 3), sf(31, 1482, 4.5), sf(20, 1469, 5.5)], { w: 6, th: 3.5, prof: 'flat', out: front }));
       E('zygomaticus_major', 'zygomaticus major', '큰광대근', '입꼬리를 위·바깥쪽으로 당겨 웃게 함. 광대뼈에서 입꼬리까지 비스듬히 이어짐', 1, sweep([sf(54, 1494, 3), sf(41, 1481, 4.5), K], { w: 9, th: 4.5, prof: 'flat', out: front }));
       E('risorius', 'risorius', '입꼬리당김근(소근)', '입꼬리를 옆으로 당김(억지 웃음). 볼 옆 깨물근 막에서 입꼬리로', 1, sweep([sf(60, 1468, 3), sf(44, 1466, 4), K], { w: 7, th: 3.5, prof: 'flat', out: front }));
+      E('levator_anguli_oris', 'levator anguli oris', '입꼬리올림근(견치근)', '입꼬리를 위로 올림. 송곳니오목에서 시작해 입꼬리로 모이며 윗입술올림근·작은광대근 아래에 놓임', 2, sweep([sf(24, 1490, 2.6), sf(25, 1477, 3.4), K], { w: 9, th: 3.6, prof: 'flat', out: front }));
+      // ---- 모자힘줄막(머리 힘줄막): 이마근 위쪽과 뒤통수근을 머리 윗면에서 이어 줌
+      E('galea_aponeurotica', 'galea aponeurotica', '모자힘줄막(모상건막)', '이마근과 뒤통수근을 머리 위에서 이어주는 넓고 얇은 힘줄 막. 두피를 단단히 잡아 줌', 1, (() => {
+        const geo = shell((u, v) => { const x = (1.5 + 58 * Math.pow(u, 0.9)) * (0.6 + 0.4 * Math.sin(Math.PI * Math.min(1, v * 0.9 + 0.08))), y = -139 + 150 * v, z = TZ(x, y) + 2.2; return [X(x), y, z + 1.8, X(x), y, z]; }, 14, 26, true);
+        return geo;
+      })());
+      // ---- 귀근육: 귓바퀴를 둘러싼 작은 부채꼴 근육 셋
+      const EAR = (y, z, o) => lt(y, z, o);
+      E('auricularis_anterior', 'auricularis anterior', '앞귀근(전이개근)', '귓바퀴를 앞위로 당김(퇴화한 작은 근육). 관자근막에서 귓바퀴 앞으로', 1, sweep([EAR(-108, 1536, 1.5), EAR(-86, 1520, 2), EAR(-70, 1512, 2.5)], { w: 8, th: 2.5, prof: 'fus', out: lateral }));
+      E('auricularis_superior', 'auricularis superior', '위귀근(상이개근)', '귓바퀴를 위로 당김. 모자힘줄막에서 귓바퀴 위쪽으로 부채꼴로 모임', 1, sweep([EAR(-72, 1558, 1.5), EAR(-67, 1537, 2), EAR(-63, 1520, 2.5)], { w: 14, th: 2.5, prof: 'fus', out: lateral }));
+      E('auricularis_posterior', 'auricularis posterior', '뒤귀근(후이개근)', '귓바퀴를 뒤로 당김. 꼭지돌기(유양돌기)에서 귓바퀴 뒤로', 1, sweep([EAR(-34, 1502, 1.5), EAR(-46, 1511, 2), EAR(-56, 1517, 2.5)], { w: 8, th: 2.5, prof: 'fus', out: lateral }));
       // ---- 아래쪽: 아래턱뼈 → 입꼬리/아랫입술
       E('depressor_anguli_oris', 'depressor anguli oris', '입꼬리내림근', '입꼬리를 아래로 당김(슬픈·찡그린 표정). 턱 옆에서 입꼬리로 모임', 1, sweep([sf(38, 1434, 3), sf(31, 1450, 4), K], { w: 15, th: 4, prof: 'flat', out: front }));
       E('depressor_labii_inferioris', 'depressor labii inferioris', '아랫입술내림근', '아랫입술을 아래로 당김', 1, sweep([sf(24, 1434, 3), sf(15, 1446, 4), sf(8, 1458, 5)], { w: 13, th: 4, prof: 'flat', out: front }));

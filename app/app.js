@@ -14,7 +14,15 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 400);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true; controls.dampingFactor = 0.09;
-controls.screenSpacePanning = true; controls.zoomToCursor = true;
+controls.screenSpacePanning = true; controls.zoomToCursor = false;   // 커서 쪽으로 끌려가며 화면 중심이 벗어나는 것을 막음
+// 몸 중심축 기준 회전: 사용자가 조작하는 동안 보는 지점(target)의 좌우·앞뒤 위치를 고정하고, 위아래 이동만 허용
+let axisLock = null;
+controls.addEventListener('start', () => { axisLock = controls.target.clone(); });
+controls.addEventListener('change', () => {
+  if (!axisLock) return;
+  const dx = axisLock.x - controls.target.x, dz = axisLock.z - controls.target.z;
+  if (Math.abs(dx) + Math.abs(dz) > 1e-6) { controls.target.x += dx; controls.target.z += dz; camera.position.x += dx; camera.position.z += dz; }
+});
 controls.minDistance = 0.4; controls.maxDistance = 90; controls.autoRotateSpeed = 2.2;
 const HOME = { pos: new THREE.Vector3(0, 1.5, 33), target: new THREE.Vector3(0, 0, 0) };
 camera.position.copy(HOME.pos); controls.target.copy(HOME.target);
@@ -121,18 +129,24 @@ async function fetchWithProgress(url, onProgress) {
 
 // ======================================================================= 근육 질감 셰이더
 // 근섬유 방향(주축)을 따라 늘어난 노이즈로 결(줄무늬)과 근다발을 만들고, 양 끝은 힘줄처럼 희게 표현한다.
-const MUSCLE_VERT_HEAD = 'varying vec3 vOP;\n';
+const MUSCLE_VERT_HEAD = 'varying vec3 vOP;\n#ifdef USE_FIB\nattribute vec3 aFib; attribute float aEnd; varying vec3 vFib; varying float vEnd;\n#endif\n';
 const MUSCLE_FRAG_HEAD = `
 varying vec3 vOP;
+#ifdef USE_FIB
+varying vec3 vFib; varying float vEnd;
+#define AXIS normalize(vFib)
+#else
+#define AXIS uAxis
+#endif
 uniform vec3 uAxis; uniform vec3 uCenter; uniform float uHalf; uniform float uSeed; uniform float uTend;
 float mh(vec3 p){ p=fract(p*0.3183099+.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float mn3(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
   return mix(mix(mix(mh(i),mh(i+vec3(1,0,0)),f.x),mix(mh(i+vec3(0,1,0)),mh(i+vec3(1,1,0)),f.x),f.y),
              mix(mix(mh(i+vec3(0,0,1)),mh(i+vec3(1,0,1)),f.x),mix(mh(i+vec3(0,1,1)),mh(i+vec3(1,1,1)),f.x),f.y),f.z); }
-void fiberBasis(out vec3 u, out vec3 v){ u=normalize(cross(uAxis, abs(uAxis.y)<0.9?vec3(0,1,0):vec3(1,0,0))); v=cross(uAxis,u); }
+void fiberBasis(out vec3 u, out vec3 v){ vec3 A=AXIS; u=normalize(cross(A, abs(A.y)<0.9?vec3(0,1,0):vec3(1,0,0))); v=cross(A,u); }
 // 굵은 근다발(coarse)과 가는 근섬유(fine) 높이장
 vec2 fiberHeights(vec3 p){
-  vec3 d=p-uCenter; float a=dot(d,uAxis); vec3 u,v; fiberBasis(u,v);
+  vec3 d=p-uCenter; float a=dot(d,AXIS); vec3 u,v; fiberBasis(u,v);
   float pu=dot(d,u), pv=dot(d,v);
   float coarse = mn3(vec3(pu*0.13,pv*0.13,a*0.012+uSeed))*0.65 + mn3(vec3(pu*0.27,pv*0.27,a*0.02+uSeed*2.))*0.35;
   float fine = mn3(vec3(pu*0.62,pv*0.62,a*0.05+uSeed))*0.6 + mn3(vec3(pu*1.4,pv*1.4,a*0.11+uSeed))*0.4;
@@ -151,6 +165,9 @@ const MUSCLE_COLOR = `
     float fadeC = 1.0 - smoothstep(2.0, 7.0, fw*0.27);
     float fadeF = 1.0 - smoothstep(0.7, 2.0, fw*0.62);
     float a = dot(vOP-uCenter, uAxis)/max(uHalf,1.0);
+#ifdef USE_FIB
+    a = vEnd;
+#endif
     vec3 col = diffuseColor.rgb;
     col *= 1.0 + (hh.x-0.5)*0.55*fadeC + (hh.y-0.5)*0.45*fadeF;       // 근다발/근섬유 명암
     float tend = smoothstep(0.66, 0.97, abs(a)) * uTend;                 // 양 끝: 힘줄(건)
@@ -167,6 +184,9 @@ const MUSCLE_BUMP = `
     float fadeC = 1.0 - smoothstep(2.0, 7.0, fw*0.27);
     float fadeF = 1.0 - smoothstep(0.7, 2.0, fw*0.62);
     float a = dot(vOP-uCenter, uAxis)/max(uHalf,1.0);
+#ifdef USE_FIB
+    a = vEnd;
+#endif
     float h = (hh.x*0.9*fadeC + hh.y*0.6*fadeF) * (1.0 - smoothstep(0.7,0.98,abs(a))*uTend*0.7);
     normal = bumpN(-vViewPosition, normal, vec2(dFdx(h), dFdy(h))*2.2, faceDirection);
   }
@@ -186,15 +206,17 @@ function principalAxis(geometry) {
 }
 function applyMuscleShader(mat, geometry, seedKey) {
   const pa = principalAxis(geometry);
+  const useFib = !!geometry.attributes.aFib;
+  if (useFib) mat.defines = { USE_FIB: '' };
   const U = { uAxis: { value: pa.axis }, uCenter: { value: pa.center }, uHalf: { value: pa.half }, uSeed: { value: hash(seedKey) * 50 }, uTend: { value: 1 } };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + MUSCLE_VERT_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\n vOP = position;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + MUSCLE_VERT_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\n vOP = position;\n#ifdef USE_FIB\n vFib = aFib; vEnd = aEnd;\n#endif');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + MUSCLE_FRAG_HEAD)
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + MUSCLE_COLOR)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + MUSCLE_BUMP);
   };
-  mat.customProgramCacheKey = () => 'muscle-fiber-v1';
+  mat.customProgramCacheKey = () => 'muscle-fiber-v2' + (useFib ? 'f' : '');
   return U;
 }
 
@@ -406,6 +428,7 @@ function updateLabels() {
 // ======================================================================= 카메라 이동/뷰
 let anim = null;
 function flyTo(pos, target, ms = 700) {
+  axisLock = null;
   anim = { p0: camera.position.clone(), t0: controls.target.clone(), p1: pos.clone(), t1: target.clone(), s: performance.now(), d: ms };
 }
 function worldBox(m) {

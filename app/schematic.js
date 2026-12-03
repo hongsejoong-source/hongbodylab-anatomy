@@ -77,6 +77,11 @@ export function buildSchematic(parts) {
     const m = new THREE.BufferGeometry();
     m.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     m.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    if (geos.every(g => g.attributes.aFib)) { // 근섬유 방향·힘줄끝 정보를 유지
+      const fib = new Float32Array(vn * 3), end = new Float32Array(vn); let o = 0;
+      for (const g of geos) { fib.set(g.attributes.aFib.array, o * 3); end.set(g.attributes.aEnd.array, o); o += g.attributes.position.count; }
+      m.setAttribute('aFib', new THREE.BufferAttribute(fib, 3)); m.setAttribute('aEnd', new THREE.BufferAttribute(end, 1));
+    }
     m.setIndex(new THREE.BufferAttribute(idx, 1));
     return m;
   }

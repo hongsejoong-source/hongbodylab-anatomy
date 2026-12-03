@@ -1,5 +1,5 @@
 :root{
-  --fs:.5; /* 글자 크기 배율 (1 = 원래 크기) */
+  --fs:.75; /* 글자 크기 배율 (1 = 원래 크기) */
   --bg1:#1b2230; --bg2:#0b0f17; --panel:rgba(18,24,36,.88); --line:#2c374d; --txt:#e8edf5; --sub:#93a0b5; --acc:#ffb020; --acc2:#4cc2ff;
 }
 body.light{ --panel:rgba(255,255,255,.92); --line:#cfd6e2; --txt:#1c2433; --sub:#5b687d; }
