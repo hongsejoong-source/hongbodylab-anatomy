@@ -91,7 +91,7 @@ function colorFor(p) {
     case 'nerve': c.setHSL(0.125 + r * 0.02, 1, 0.55); break;
     case 'cns': c.setHSL((14 + r * 24) / 360, 0.42, 0.66 + r2 * 0.1); break;
     case 'cartilage': c.setHSL((180 + r * 18) / 360, 0.5, 0.62); break;
-    case 'ligament': c.setHSL((50 + r * 10) / 360, 0.42, 0.66); break;
+    case 'ligament': c.setHSL((255 + r * 25) / 360, 0.22, 0.74 + r2 * 0.06); break;   // 인대: 은백색(연보라 기운) — 뼈(크림)·연골(하늘)과 구분
     case 'lymph': c.setHSL(0.38 + r * 0.03, 0.62, 0.45); break;
     default: {
       const n = p.en;
@@ -365,7 +365,7 @@ function applyState() {
     let vis = !!((l.on || role) && !state.removed.has(id) && (!state.isolate || state.isolate === id || role));
     m.visible = vis; if (!vis) continue;
     const mat = m.material;
-    let op = role ? 1 : l.op;
+    let op = role ? 1 : l.op * (p.op || 1);   // p.op: 막처럼 반투명이 기본인 부품(경막·관절주머니)
     const sel = id === state.selected || (state.tpIds && state.tpIds.has(id));
     // 뼈 이외(근육·신경·림프 등)를 선택했을 때는 뼈를 흐리게 하지 않고 선명하게 유지
     const keepBone = p.cat === 'bone' && partById.get(state.selected)?.cat !== 'bone';
@@ -413,10 +413,10 @@ function select(id, opts = {}) {
   $('iChips').innerHTML = `<span class="chip c" style="background:${col}">${sk} ${se}</span>` +
     (p.side ? `<span class="chip">${p.side === 'L' ? '왼쪽 Left' : '오른쪽 Right'}</span>` : '') +
     (p.tier ? `<span class="chip">${TIERS[p.tier]}층 ${['Superficial', 'Intermediate', 'Deep'][p.tier - 1]}</span>` : '') +
-    (p.sch ? `<span class="chip" style="background:#7a5a00">도식</span>` : '');
+    (p.sch || p.pk === 'joint' ? `<span class="chip" style="background:#7a5a00">도식</span>` : '');
   $('iKo').textContent = p.ko; $('iEn').textContent = cap(p.en);
   $('iFn').textContent = p.fn || '';
-  $('iNote').textContent = p.sch ? '※ 이 구조는 실제 스캔 모델이 아니라, 뼈·장기 위치를 기준으로 경로와 위치를 개략적으로 그린 도식입니다. 환자 설명용 참고 자료로 사용하세요.' : '';
+  $('iNote').textContent = p.pk === 'joint' ? '※ 실제 뼈 표면(관절면·뼈 돌기)에서 계산해 만든 도식입니다. 위치·모양은 실제와 비슷하지만 두께와 세부 형태는 개략적입니다.' : p.sch ? '※ 이 구조는 실제 스캔 모델이 아니라, 뼈·장기 위치를 기준으로 경로와 위치를 개략적으로 그린 도식입니다. 환자 설명용 참고 자료로 사용하세요.' : '';
   $('info').classList.remove('hidden');
   $('bRemove').textContent = '✂ 떼어내기';
   $('bIso').textContent = state.isolate === id ? '👁 전체 보기' : '👁 이것만 보기';

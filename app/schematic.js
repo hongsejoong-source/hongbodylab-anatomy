@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { buildNerveDetail } from './nerves_detail.js';
 import { buildExtraMuscles } from './muscles_extra.js';
 import { buildLymphDetail } from './lymph_detail.js';
+import { buildCNSDetail } from './cns_detail.js';
 import { layerPath, SKIN, PLX, GSF } from './limb_layers.js';
 const LIMB_NERVES = new Set(['median', 'ulnar', 'radial', 'musculocutaneous', 'axillary', 'femoral', 'sciatic', 'fibular', 'med_ant_cut', 'lat_ant_cut', 'post_interosseous', 'superficial_radial', 'ant_interosseous', 'lat_fem_cut', 'post_fem_cut', 'sural', 'sup_fibular', 'deep_fibular', 'med_plantar', 'lat_plantar']);
 
@@ -152,6 +153,7 @@ export function buildSchematic(parts) {
   try { buildNerveDetail({ get, ctr, add, lerp, tube, merge, push }); } catch (e) { console.warn('nerve detail:', e.message); }
   try { buildExtraMuscles({ get, ctr, push, merge }); } catch (e) { console.warn('extra muscles:', e.message); }
 
+  try { buildCNSDetail({ get, add, lerp, merge, push }); } catch (e) { console.warn('cns schematic:', e.message, e.stack); }
   // ---- 림프계 (상세: lymph_detail.js)
   try { buildLymphDetail({ get, ctr, add, lerp, tube, merge, push, layerPath }); } catch (e) { console.warn('lymph schematic:', e.message, e.stack); }
   return out;
