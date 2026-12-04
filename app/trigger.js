@@ -481,10 +481,11 @@ export function initTrigger({ root, meshes, partById, PARTS, select, markDirty, 
     return true;
   }
   // 다른 기능(근막조작 등)에서 쓰는 위치 계산: 위치 지정(spec) → 근육·뼈 겉면 위의 점과 바깥 방향
-  function locate(spec, S, objs) {
+  function locate(spec, S, objs, back = 0) {
     const f = frame(spec, S); if (!f) return null;
-    const [o, d] = f.at(0, 0);
-    const p = cast(o, d, objs || surfaceMeshes(), 400);
+    const [o0, d] = f.at(0, 0);
+    const o = o0.clone().addScaledVector(d, -back);   // 몸 바깥 멀리서 시작
+    const p = cast(o, d, objs || surfaceMeshes(), 400 + back);
     return p ? { p, dir: f.dir.clone().normalize() } : null;
   }
   return { onSelect, tick, hit, hideForPick, group, locate, surfaceMeshes };

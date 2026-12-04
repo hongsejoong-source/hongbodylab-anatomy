@@ -157,3 +157,9 @@ svg#leaders circle{fill:var(--acc);stroke:#000;stroke-width:1}
 .fmTop small{opacity:.6}
 .fmLoc{opacity:.6;font-size:calc(11.5px*var(--fs));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fmDet div{margin-top:3px}
+#fmLabels,#fmLeads{position:fixed;left:0;top:0;pointer-events:none;z-index:4}
+#fmLabels{width:0;height:0}
+.fmLab{position:absolute;left:0;top:0;padding:0 5px;border-radius:5px;background:rgba(12,16,24,.78);color:#fff;font-weight:700;white-space:nowrap;font-family:system-ui,sans-serif}
+.fmLab.sel{background:#2f5fb3;outline:1px solid #9fc0ff}
+#fmLeads line{stroke:rgba(255,255,255,.7);stroke-width:1}
+.fmTag{display:inline-block;padding:0 6px;border-radius:5px;font-weight:700;font-size:calc(11px*var(--fs));margin:3px 0}
