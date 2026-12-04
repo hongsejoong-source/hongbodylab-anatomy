@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { buildNerveDetail } from './nerves_detail.js';
 import { buildExtraMuscles } from './muscles_extra.js';
+import { buildLymphDetail } from './lymph_detail.js';
 import { layerPath, SKIN, PLX, GSF } from './limb_layers.js';
 const LIMB_NERVES = new Set(['median', 'ulnar', 'radial', 'musculocutaneous', 'axillary', 'femoral', 'sciatic', 'fibular', 'med_ant_cut', 'lat_ant_cut', 'post_interosseous', 'superficial_radial', 'ant_interosseous', 'lat_fem_cut', 'post_fem_cut', 'sural', 'sup_fibular', 'deep_fibular', 'med_plantar', 'lat_plantar']);
 
@@ -151,49 +152,7 @@ export function buildSchematic(parts) {
   try { buildNerveDetail({ get, ctr, add, lerp, tube, merge, push }); } catch (e) { console.warn('nerve detail:', e.message); }
   try { buildExtraMuscles({ get, ctr, push, merge }); } catch (e) { console.warn('extra muscles:', e.message); }
 
-  // ---- 림프계
-  function cluster(key, en, ko, fn, center, spread, n, r) {
-    const gs = [];
-    for (let i = 0; i < n; i++) gs.push(node(add(center, [(rnd() - .5) * spread[0], (rnd() - .5) * spread[1], (rnd() - .5) * spread[2]]), r * (.7 + rnd() * .6)));
-    return gs;
-  }
-  function chain(pts, r) { return pts.map((p, i) => node(add(p, [(rnd() - .5) * 6, (rnd() - .5) * 6, (rnd() - .5) * 4]), r * (.75 + rnd() * .5))); }
-  const lymphDesc = {
-    cervical: '머리·목의 감염을 걸러내는 림프절. 목감기·편도염 때 부어서 만져짐(경부 림프절)',
-    axillary: '팔·유방·가슴벽의 림프를 거르는 겨드랑이 림프절. 유방암 전이 평가에 중요',
-    mediastinal: '폐·기관·식도 주위 림프절(가슴 중앙). 폐암·림프종 때 커질 수 있음',
-    paraaortic: '대동맥 옆을 따라 복부·골반 장기와 하지 림프를 모으는 림프절',
-    mesenteric: '장간막 속에서 소장·대장에서 흡수한 지방(암죽)과 림프를 걸러냄',
-    iliac: '골반 장기와 다리의 림프를 모으는 엉덩 림프절',
-    inguinal: '다리·외음부·아랫배의 림프를 거르는 사타구니 림프절. 다리 감염 시 부음',
-    popliteal: '종아리·발의 림프를 거르는 오금(무릎 뒤) 림프절',
-  };
-  try {
-    const ant = (m) => [0, -m, 0], dz = (m) => [0, 0, m];
-    for (const sd of ['left', 'right']) {
-      const sg = sd === 'left' ? 1 : -1; const side = nameKo[sd];
-      const lat = (m) => [sg * m, 0, 0], ant = (m) => [0, -m, 0], post = (m) => [0, m, 0], dz = (m) => [0, 0, m], med = (m) => [-sg * m, 0, 0];
-      const H = get(`${sd} humerus`).ax, F = get(`${sd} femur`).ax;
-      const A = add(ctr('atlas'), lat(36), ant(32), dz(4)), B = add(ctr('seventh cervical vertebra'), lat(32), ant(38), dz(-4));
-      const cerv = []; for (let i = 0; i < 7; i++) cerv.push(lerp(A, B, i / 6));
-      push(`S_cervical_${sd}`, `${sd} cervical lymph nodes`, `${side} 경부 림프절`, 'lymph', lymphDesc.cervical, merge(chain(cerv, 6)), sd);
-      push(`S_axillary_${sd}`, `${sd} axillary lymph nodes`, `${side} 겨드랑 림프절`, 'lymph', lymphDesc.axillary, merge(cluster('ax', '', '', '', add(H[0], med(38), ant(24), dz(-40)), [34, 24, 34], 9, 6.5)), sd);
-      const hipC = ctr(`${sd} hip bone`);
-      push(`S_iliac_${sd}`, `${sd} iliac lymph nodes`, `${side} 엉덩 림프절`, 'lymph', lymphDesc.iliac, merge(chain([add(hipC, med(10), ant(34), dz(24)), add(hipC, med(18), ant(42), dz(8)), add(hipC, med(26), ant(46), dz(-10)), add(hipC, med(30), ant(40), dz(-26))], 7)), sd);
-      push(`S_inguinal_${sd}`, `${sd} inguinal lymph nodes`, `${side} 샅(서혜) 림프절`, 'lymph', lymphDesc.inguinal, merge(cluster('ing', '', '', '', add(F[0], ant(22), med(14), dz(6)), [34, 12, 34], 7, 6)), sd);
-      push(`S_popliteal_${sd}`, `${sd} popliteal lymph nodes`, `${side} 오금 림프절`, 'lymph', lymphDesc.popliteal, merge(chain([add(F[1], post(28), dz(-6)), add(F[1], post(26), dz(-22))], 5)), sd);
-    }
-    const sternum = ctr('body of sternum');
-    push('S_mediastinal', 'mediastinal lymph nodes', '종격동(가슴 중앙) 림프절', 'lymph', lymphDesc.mediastinal, merge(chain([0, 1, 2, 3, 4, 5, 6].map(i => add(sternum, [(i % 2 ? 12 : -12), 78 + (i % 3) * 8, 70 - i * 18])), 7)));
-    const lum = ['first lumbar vertebra', 'second lumbar vertebra', 'third lumbar vertebra', 'fourth lumbar vertebra'].map(n => add(ctr(n), ant(32)));
-    push('S_paraaortic', 'para-aortic lymph nodes', '대동맥곁(대동맥 주위) 림프절', 'lymph', lymphDesc.paraaortic, merge(lum.flatMap(p => [node(add(p, [-14, 0, 0]), 6.5), node(add(p, [14, 0, 0]), 6.5)])));
-    const l3 = ctr('third lumbar vertebra');
-    push('S_mesenteric', 'mesenteric lymph nodes', '장간막 림프절', 'lymph', lymphDesc.mesenteric, merge(cluster('mes', '', '', '', add(l3, ant(80), dz(-30)), [90, 40, 80], 14, 6)));
-    // 가슴관
-    const duct = [add(ctr('first lumbar vertebra'), ant(34), [-4, 0, 0])];
-    for (const n of ['eleventh thoracic vertebra', 'ninth thoracic vertebra', 'seventh thoracic vertebra', 'fifth thoracic vertebra', 'third thoracic vertebra', 'first thoracic vertebra']) duct.push(add(ctr(n), ant(30), [-4, 0, 0]));
-    duct.push(add(ctr('seventh cervical vertebra'), ant(40), [14, 0, 0]), add(ctr('seventh cervical vertebra'), ant(42), [26, 0, 6]));
-    push('S_thoracic_duct', 'thoracic duct', '가슴관(흉관)', 'lymph', '온몸 림프의 약 3/4을 모아 왼쪽 목정맥각에서 혈액으로 되돌려 보내는 가장 큰 림프관. 장에서 흡수한 지방(암죽)도 운반', tube(duct, 2.6, false));
-  } catch (e) { console.warn('lymph schematic:', e.message); }
+  // ---- 림프계 (상세: lymph_detail.js)
+  try { buildLymphDetail({ get, ctr, add, lerp, tube, merge, push, layerPath }); } catch (e) { console.warn('lymph schematic:', e.message, e.stack); }
   return out;
 }
