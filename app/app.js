@@ -1,4 +1,5 @@
 import { initTrigger } from './trigger.js';
+import { initFM } from './fm.js';
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/three/controls/OrbitControls.js';
 import { buildSchematic } from './schematic.js';
@@ -45,7 +46,7 @@ root.position.set(0, -8.3, -1.0);
 scene.add(root); root.updateMatrixWorld(true);
 
 let dirty = true;
-let trig = null;
+let trig = null, fm = null;
 const markDirty = () => { dirty = true; };
 controls.addEventListener('change', markDirty);
 
@@ -485,6 +486,7 @@ function pick(cx, cy) {
   const saved = new Map();
   for (const m of meshes.values()) if (m.visible) { saved.set(m, m.material); m.material = m.userData.pickMat; }
   const tg = trig && trig.group, tgv = tg && tg.visible; if (tg) tg.visible = false;
+  const fg = fm && fm.group, fgv = fg && fg.visible; if (fg) fg.visible = false;
   const oldBg = scene.background; scene.background = null;
   const oc = new THREE.Color(); renderer.getClearColor(oc); const oa = renderer.getClearAlpha();
   renderer.setClearColor(0x000000, 1);
@@ -495,6 +497,7 @@ function pick(cx, cy) {
   renderer.setClearColor(oc, oa); scene.background = oldBg;
   for (const [m, mat] of saved) m.material = mat;
   if (tg) tg.visible = tgv;
+  if (fg) fg.visible = fgv;
   const idx = pickBuf[0] | (pickBuf[1] << 8) | (pickBuf[2] << 16);
   return idx ? idList[idx - 1] : null;
 }
@@ -504,6 +507,7 @@ canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clie
 canvas.addEventListener('pointerup', (e) => {
   if (!down) return; const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y); const dt = performance.now() - down.t; down = null;
   if (moved > 5 || dt > 600 || e.button !== 0) return;
+  if (fm && fm.hit(e.clientX, e.clientY)) return;
   if (trig && trig.hit(e.clientX, e.clientY)) return;
   const id = pick(e.clientX, e.clientY);
   select(id);
@@ -634,6 +638,7 @@ function frame(now) {
   }
   if (controls.update()) dirty = true;
   if (trig && trig.tick(now)) dirty = true;
+  if (fm) fm.tick();
   if (!dirty) return; dirty = false;
   _o.copy(camera.position).sub(controls.target);
   head.position.copy(camera.position).add(new THREE.Vector3(6, 10, 4)); head.target.position.copy(controls.target);
@@ -665,7 +670,9 @@ async function init() {
   trig = initTrigger({ root, meshes, partById, PARTS, select, markDirty, flyTo, camera, controls, getSelected: () => state.selected,
     setHighlight: (ids) => { state.tpIds = ids && ids.length ? new Set(ids) : null; applyState(); },
     ensure: async (id) => { if (meshes.has(id)) return; const l = layerOf.get(id); if (!l) return; l.on = true; syncLayerUI(); await ensureLayer(l); } });
-  window.__anat = { scene, camera, controls, meshes, state, select, LAYERS, partById, PARTS, renderer, trig };
+  const ensureId = async (id) => { if (meshes.has(id)) return; const l = layerOf.get(id); if (!l) return; l.on = true; syncLayerUI(); await ensureLayer(l); };
+  fm = initFM({ root, meshes, partById, PARTS, markDirty, flyTo, camera, ensure: ensureId, locate: trig.locate, surfaceMeshes: trig.surfaceMeshes });
+  window.__anat = { scene, camera, controls, meshes, state, select, LAYERS, partById, PARTS, renderer, trig, fm };
 }
 init().catch(e => { $('loadText').textContent = '오류: ' + e.message; console.error(e); });
 requestAnimationFrame(frame);
