@@ -122,6 +122,9 @@ svg#leaders circle{fill:var(--acc);stroke:#000;stroke-width:1}
 .tpItem em{opacity:.5;font-style:normal;font-size:calc(10.5px*var(--fs));margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
 #iTP{margin-top:10px;border-top:1px solid var(--line);padding-top:10px;font-size:calc(13px*var(--fs));line-height:1.5}
 #iTP.hidden{display:none}
+.tpBtn{display:block;width:100%;padding:7px 10px;margin-bottom:8px;border:1px solid rgba(255,80,80,.7);border-radius:8px;background:rgba(255,50,50,.18);color:#ffb3a8;font-weight:700;cursor:pointer;font-size:calc(13px*var(--fs))}
+.tpBtn:hover{background:rgba(255,50,50,.32)}
+.tpBtn.off{background:transparent;border-color:var(--line);color:var(--sub);font-weight:500}
 .tpHead{font-weight:800;color:#ff6b5b;margin-bottom:6px}
 .tpLeg{display:flex;gap:10px;flex-wrap:wrap;font-size:calc(11.5px*var(--fs));color:var(--sub);margin-bottom:6px}
 .tpLeg i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px;vertical-align:-1px}

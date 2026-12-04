@@ -286,6 +286,9 @@ export function initTrigger({ root, meshes, partById, PARTS, select, markDirty, 
 
   // ------------------------------------------------------------------ 개요 표식(모든 근육의 TP)
   let open = false, sideMode = 'B', cur = null; // cur = { T, sides }
+  // adhoc: 섹션을 열지 않고 정보창 버튼으로 켠 상태, offer: 정보창에 '보기' 버튼을 띄울 근육
+  let adhoc = false, offer = null;
+  const on = () => open || adhoc;
   const halos = [];
   function clear(g) { while (g.children.length) { const c = g.children.pop(); if (c.geometry && c.geometry !== tpGeo && c.geometry !== ovGeo && c.geometry !== arrowGeo && !c.userData.keepGeo) c.geometry.dispose(); if (c.material && c.material.isShaderMaterial) c.material.dispose(); } }
   const sidesFor = () => sideMode === 'B' ? ['L', 'R'] : [sideMode];
@@ -301,8 +304,8 @@ export function initTrigger({ root, meshes, partById, PARTS, select, markDirty, 
   function buildSelected() {
     clear(selGroup); halos.length = 0;
     ovGroup.visible = !cur;
-    setHighlight(open && cur ? cur.sides.flatMap(S => cur.T.ids[S]) : null);
-    if (!open || !cur) { markDirty(); return null; }
+    setHighlight(on() && cur ? cur.sides.flatMap(S => cur.T.ids[S]) : null);
+    if (!on() || !cur) { markDirty(); return null; }
     const surf = surfaceMeshes();
     const box = new THREE.Box3(), dirSum = new THREE.Vector3();
     for (const S of cur.sides) {
@@ -356,20 +359,36 @@ export function initTrigger({ root, meshes, partById, PARTS, select, markDirty, 
   const $ = (id) => document.getElementById(id);
   const info = $('iTP');
   function renderInfo() {
-    if (!cur || !open) { info.innerHTML = ''; info.classList.add('hidden'); return; }
+    if (!cur || !on()) {
+      if (!open && offer) {
+        info.classList.remove('hidden');
+        info.innerHTML = `<button class="tpBtn">🎯 트리거 포인트·연관통 보기</button>`;
+        const T = offer; info.querySelector('.tpBtn').onclick = () => activate(T);
+      } else { info.innerHTML = ''; info.classList.add('hidden'); }
+      return;
+    }
     const T = cur.T;
     info.classList.remove('hidden');
-    info.innerHTML = `<div class="tpHead">🎯 트리거 포인트 <small>${T.en}</small></div>
+    info.innerHTML = (adhoc && !open ? `<button class="tpBtn off">✕ 트리거 포인트 숨기기</button>` : '') + `<div class="tpHead">🎯 트리거 포인트 <small>${T.en}</small></div>
       <div class="tpLeg"><span><i class="lx"></i>트리거 포인트</span><span><i class="lc"></i>주 통증</span><span><i class="ls"></i>퍼지는 통증</span></div>
       <dl><dt>위치</dt><dd>${T.tp}</dd><dt>연관통(방사통)</dt><dd>${T.pain}</dd><dt>흔한 증상·원인</dt><dd>${T.note}</dd></dl>
       <div class="tpSrc">참고: Travell &amp; Simons, Myofascial Pain and Dysfunction: The Trigger Point Manual — 대표적 패턴의 개략도이며 개인차가 있습니다.</div>`;
+    const off = info.querySelector('.tpBtn.off');
+    if (off) off.onclick = () => { adhoc = false; cur = null; const sel = getSelected(); offer = sel ? partToTP.get(sel) || null : null; buildSelected(); renderInfo(); syncList(); markDirty(); };
+  }
+  // 정보창 버튼: 섹션을 열지 않고 선택한 근육의 TP·연관통 표시
+  async function activate(T) {
+    const id = getSelected(), S = (id && partById.get(id).side) || 'L';
+    for (const x of [...T.ids.L, ...T.ids.R]) if (!meshes.has(x)) await ensure(x);
+    adhoc = true; offer = null;
+    focusView(show(T, S));
   }
   function syncList() {
     document.querySelectorAll('#tpList .tpItem').forEach(el => el.classList.toggle('on', !!cur && el.dataset.key === cur.T.key));
     document.querySelectorAll('#tpSide button').forEach(b => b.classList.toggle('on', b.dataset.s === sideMode));
   }
   function show(T, S0) {
-    const sides = sideMode === 'B' ? ['L', 'R'] : [S0 || sideMode];
+    const sides = open && sideMode === 'B' ? ['L', 'R'] : [S0 || sideMode];
     cur = { T, sides };
     renderInfo(); syncList();
     return buildSelected();
@@ -377,8 +396,16 @@ export function initTrigger({ root, meshes, partById, PARTS, select, markDirty, 
   // 앱의 선택이 바뀔 때마다 호출됨
   let fromList = false;
   function onSelect(id) {
-    if (!open) return;
     const T = id && partToTP.get(id);
+    if (!open) {
+      offer = null;
+      if (!T) { adhoc = false; if (cur) { cur = null; buildSelected(); } renderInfo(); return; }
+      const S = partById.get(id).side || 'L';
+      if (!adhoc) { offer = T; renderInfo(); return; }
+      if (cur && cur.T === T && cur.sides.includes(S)) { renderInfo(); return; }
+      (async () => { for (const x of [...T.ids.L, ...T.ids.R]) if (!meshes.has(x)) await ensure(x); focusView(show(T, S)); })();
+      return;
+    }
     if (!T) { if (cur) { cur = null; buildSelected(); renderInfo(); syncList(); } return; }
     const S = (partById.get(id).side) || 'L';
     if (cur && cur.T === T && cur.sides.includes(S) && !fromList) { renderInfo(); return; }
@@ -415,7 +442,7 @@ export function initTrigger({ root, meshes, partById, PARTS, select, markDirty, 
         for (const T of TRIGGERS) for (const id of [...T.ids.L, ...T.ids.R]) if (!meshes.has(id)) await ensure(id);
         buildOverview();
         const sel = getSelected(); if (sel) onSelect(sel);
-      } else { cur = null; clear(ovGroup); buildSelected(); renderInfo(); syncList(); }
+      } else { cur = null; adhoc = false; clear(ovGroup); buildSelected(); const sel = getSelected(); offer = sel ? partToTP.get(sel) || null : null; renderInfo(); syncList(); }
       markDirty();
     });
   }
@@ -447,7 +474,7 @@ export function initTrigger({ root, meshes, partById, PARTS, select, markDirty, 
   function hideForPick(f) { const v = group.visible; group.visible = false; try { return f(); } finally { group.visible = v; } }
 
   function tick(now) {
-    if (!open || !cur) return false;
+    if (!on() || !cur) return false;
     U.time.value = now / 1000;
     const k = 1 + 0.5 * (0.5 + 0.5 * Math.sin(now / 260));
     for (const h of halos) { h.scale.setScalar(26 * k); h.material.opacity = 0.9 - 0.45 * (k - 1) / 0.5; }
