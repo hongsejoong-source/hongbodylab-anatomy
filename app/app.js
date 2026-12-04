@@ -16,9 +16,10 @@ const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 400);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true; controls.dampingFactor = 0.09;
 controls.screenSpacePanning = true; controls.zoomToCursor = false;   // 커서 쪽으로 끌려가며 화면 중심이 벗어나는 것을 막음
-// 몸 중심축 기준 회전: 사용자가 조작하는 동안 보는 지점(target)의 좌우·앞뒤 위치를 고정하고, 위아래 이동만 허용
+// 몸 중심축 기준 회전: 회전·확대하는 동안 보는 지점(target)의 좌우·앞뒤 위치를 고정
 let axisLock = null;
-controls.addEventListener('start', () => { axisLock = controls.target.clone(); });
+// 이동(우클릭 드래그·두 손가락 드래그)일 때는 잠그지 않아 좌우로도 옮길 수 있게 함 (state 2=PAN, 4=TOUCH_PAN, 5=TOUCH_DOLLY_PAN)
+controls.addEventListener('start', () => { axisLock = [2, 4, 5].includes(controls.state) ? null : controls.target.clone(); });
 controls.addEventListener('change', () => {
   if (!axisLock) return;
   const dx = axisLock.x - controls.target.x, dz = axisLock.z - controls.target.z;
