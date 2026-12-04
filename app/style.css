@@ -190,3 +190,12 @@ svg#leaders circle{fill:var(--acc);stroke:#000;stroke-width:1}
 #atNav{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;background:rgba(17,24,35,.9);padding:6px 10px;border-radius:10px}
 #atNav button{background:#2a3446;color:#fff;border:0;border-radius:6px;padding:5px 10px;cursor:pointer}
 @media (max-width:760px){#atlasView{flex-direction:column-reverse}#atlasSide{width:auto;height:42vh;border-right:0;border-top:1px solid #222c3a}#atStage{flex:1}}
+
+#iLink{margin:8px 0;padding:8px;border-radius:8px;background:#1b2433;border:1px solid #2c3a52}
+.lkRow{display:flex;gap:6px;margin-bottom:6px}
+.lkBtn{flex:1;padding:6px 4px;border-radius:7px;border:1px solid #34445e;background:#222d3f;color:#dfe7f1;cursor:pointer;font-size:calc(12px*var(--fs))}
+.lkBtn i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.lkBtn.on{background:#2f5fb3;border-color:#5b8de0;color:#fff;font-weight:700}
+.lkTxt{font-size:calc(12px*var(--fs));line-height:1.5}
+.lkTxt em{font-style:normal;color:#ffe066;margin-right:4px;font-weight:700}
+.lkNote{color:#8d9bb0;font-size:calc(10.5px*var(--fs));margin-top:3px}

@@ -1,6 +1,7 @@
 import { initTrigger } from './trigger.js';
 import { initFM } from './fm.js';
 import { initAtlas } from './fm_atlas.js';
+import { linkFor } from './muscle_links.js';
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/three/controls/OrbitControls.js';
 import { buildSchematic } from './schematic.js';
@@ -298,15 +299,73 @@ async function ensureLayer(l) {
 
 // ======================================================================= 상태 적용
 const state = { selected: null, hover: null, removed: new Set(), isolate: null, focusMode: true };
+// ---- 근육 → 지배신경 / 이는곳·닿는곳 뼈 (사용자가 버튼으로 켜고 끔, 다른 근육을 골라도 유지)
+const link = { showN: false, showB: false, n: new Set(), o: new Set(), i: new Set() };
+function linkRole(id) {
+  if (link.showN && link.n.has(id)) return 'n';
+  if (link.showB && link.o.has(id)) return 'o';
+  if (link.showB && link.i.has(id)) return 'i';
+  return null;
+}
+let enIndex = null;
+function findByName(name, side) {
+  if (!enIndex) { enIndex = new Map(); for (const p of PARTS) { const a = enIndex.get(p.en) || []; a.push(p.id); enIndex.set(p.en, a); } }
+  const sides = side ? [side === 'L' ? 'left' : 'right'] : ['left', 'right'];
+  const out = [];
+  for (const sw of sides) {
+    const k = name.lastIndexOf(' of ');
+    const cands = [`${sw} ${name}`, k > 0 ? `${name.slice(0, k)} of ${sw} ${name.slice(k + 4)}` : null];
+    for (const c of cands) if (c && enIndex.has(c)) { out.push(...enIndex.get(c)); break; }
+  }
+  if (!out.length && enIndex.has(name)) out.push(...enIndex.get(name));
+  return out;
+}
+function linkIds(p, L) {
+  const side = p.side, sw = side === 'L' ? 'left' : side === 'R' ? 'right' : null;
+  const n = new Set(), o = new Set(), i = new Set();
+  for (const k of L.n) {
+    if (k.startsWith('real:')) { findByName(k.slice(5), side).forEach(x => n.add(x)); continue; }
+    for (const s of sw ? [sw] : ['left', 'right']) if (partById.has(`S_${k}_${s}`)) n.add(`S_${k}_${s}`);
+    if (partById.has(`S_${k}`)) n.add(`S_${k}`);
+  }
+  for (const b of L.o) findByName(b, side).forEach(x => o.add(x));
+  for (const b of L.i) findByName(b, side).forEach(x => { if (!o.has(x)) i.add(x); else { /* 이는곳·닿는곳 모두 */ } });
+  return { n, o, i };
+}
+async function loadLinked() {
+  const ids = [...(link.showN ? link.n : []), ...(link.showB ? [...link.o, ...link.i] : [])];
+  let sch = false; const packs = new Set();
+  for (const id of ids) { const p = partById.get(id); if (!p || meshes.has(id)) continue; if (p.sch) sch = true; else packs.add(p.pk); }
+  if (sch) ensureSchematic();
+  for (const pk of packs) { loadingEl.classList.remove('done'); await ensurePack(pk, '연결 구조'); }
+  loadingEl.classList.add('done');
+  applyState();
+}
+function renderLink(id) {
+  const box = $('iLink'), p = id && partById.get(id);
+  const L = p && p.cat === 'muscle' ? linkFor(base(p).trim()) : null;
+  if (!L) { box.classList.add('hidden'); box.innerHTML = ''; link.n.clear(); link.o.clear(); link.i.clear(); return; }
+  const r = linkIds(p, L); link.n = r.n; link.o = r.o; link.i = r.i;
+  box.classList.remove('hidden');
+  box.innerHTML = `<div class="lkRow"><button id="lkN" class="lkBtn${link.showN ? ' on' : ''}"><i style="background:#ffe31a"></i>지배 신경 보기</button>` +
+    `<button id="lkB" class="lkBtn${link.showB ? ' on' : ''}"><i style="background:linear-gradient(90deg,#59a6ff 50%,#ff8c33 50%)"></i>붙는 뼈 보기</button></div>` +
+    `<div class="lkTxt"><em>지배신경</em> ${L.nt || '-'}${L.n.length && !r.n.size ? ' <small>(모델 없음)</small>' : ''}</div>` +
+    `<div class="lkTxt"><em style="color:#7fb6ff">이는곳</em> ${L.ot || '-'}</div><div class="lkTxt"><em style="color:#ffa260">닿는곳</em> ${L.it || '-'}</div>` +
+    `<div class="lkNote">노랑 = 신경(도식), 파랑 = 이는곳 뼈, 주황 = 닿는곳 뼈</div>`;
+  box.querySelector('#lkN').onclick = () => { link.showN = !link.showN; renderLink(id); loadLinked(); };
+  box.querySelector('#lkB').onclick = () => { link.showB = !link.showB; renderLink(id); loadLinked(); };
+  if (link.showN || link.showB) loadLinked();
+}
 
 function applyState() {
   const dimSel = state.focusMode && state.selected;
   for (const [id, m] of meshes) {
     const p = partById.get(id), l = layerOf.get(id);
-    let vis = l.on && !state.removed.has(id) && (!state.isolate || state.isolate === id);
+    const role = linkRole(id);
+    let vis = !!((l.on || role) && !state.removed.has(id) && (!state.isolate || state.isolate === id || role));
     m.visible = vis; if (!vis) continue;
     const mat = m.material;
-    let op = l.op;
+    let op = role ? 1 : l.op;
     const sel = id === state.selected || (state.tpIds && state.tpIds.has(id));
     // 뼈 이외(근육·신경·림프 등)를 선택했을 때는 뼈를 흐리게 하지 않고 선명하게 유지
     const keepBone = p.cat === 'bone' && partById.get(state.selected)?.cat !== 'bone';
@@ -314,6 +373,17 @@ function applyState() {
     if (dimSel && !sel && !keepBone && !isPin) op *= state.tpIds ? 0.3 : 0.12;   // 트리거 포인트 보기에서는 몸 윤곽이 보이도록 덜 흐리게
     mat.opacity = op; mat.transparent = op < 0.995; mat.depthWrite = op > 0.5;
     if (m.userData.mu) m.userData.mu.uTend.value = (sel || isPin) ? 0.3 : 1;
+    if (m.userData.lk) { mat.depthTest = true; m.renderOrder = 0; m.userData.lk = false; }
+    if (role && !sel) {   // 선택 근육의 지배신경·이는곳/닿는곳 뼈
+      mat.opacity = 1; mat.transparent = false; mat.depthWrite = true;
+      if (role === 'n') {   // 신경은 근육에 가려도 보이게 맨 위에 그림
+        mat.color.setRGB(1, 0.95, 0.05); mat.emissive.setRGB(0.85, 0.75, 0);
+        mat.depthTest = false; mat.transparent = true; mat.opacity = 0.97; m.renderOrder = 40; m.userData.lk = true;
+      }
+      else if (role === 'o') { mat.color.setRGB(0.35, 0.65, 1); mat.emissive.setRGB(0.05, 0.18, 0.4); }
+      else { mat.color.setRGB(1, 0.55, 0.2); mat.emissive.setRGB(0.4, 0.15, 0); }
+      continue;
+    }
     if (sel) { mat.color.setRGB(1, 0.78, 0.18); mat.emissive.setRGB(0.55, 0.3, 0); }
     else if (isPin) { // 라벨 고정된 조직은 색을 더 진하고 선명하게 + 은은한 발광
       const hsl = {}; m.userData.base.getHSL(hsl);
@@ -333,7 +403,7 @@ let activeLabel = null;
 function sysName(p) { return SYS[p.cat] || ['', '']; }
 function select(id, opts = {}) {
   state.selected = id; state.hover = null;
-  if (!id) { $('info').classList.add('hidden'); clearActive(); applyState(); trig && trig.onSelect(null); return; }
+  if (!id) { $('info').classList.add('hidden'); clearActive(); renderLink(null); applyState(); trig && trig.onSelect(null); return; }
   const p = partById.get(id), l = layerOf.get(id);
   if (!meshes.has(id)) { l.on = true; syncLayerUI(); ensureLayer(l).then(() => select(id, opts)); return; }
   if (!l.on) { l.on = true; syncLayerUI(); }
@@ -352,6 +422,7 @@ function select(id, opts = {}) {
   $('bIso').textContent = state.isolate === id ? '👁 전체 보기' : '👁 이것만 보기';
   $('bPin').textContent = pinned.has(id) ? '📌 라벨 해제' : '📌 라벨 고정';
   showActive(id);
+  renderLink(id);
   applyState();
   if (opts.focus) focusPart(id);
   trig && trig.onSelect(id);
