@@ -163,3 +163,30 @@ svg#leaders circle{fill:var(--acc);stroke:#000;stroke-width:1}
 .fmLab.sel{background:#2f5fb3;outline:1px solid #9fc0ff}
 #fmLeads line{stroke:rgba(255,255,255,.7);stroke-width:1}
 .fmTag{display:inline-block;padding:0 6px;border-radius:5px;font-weight:700;font-size:calc(11px*var(--fs));margin:3px 0}
+.atlasBtn{width:100%;margin:6px 0 4px;padding:8px;border-radius:8px;border:1px solid #f5a623;background:#2a2112;color:#ffd38a;font-weight:700;cursor:pointer;font-size:calc(13px*var(--fs))}
+.atlasBtn small{display:block;font-weight:400;color:#c9b38a;font-size:calc(11px*var(--fs))}
+.fmNote{color:#9aa7b8;font-size:calc(11px*var(--fs));margin-top:3px}
+#atlasView{position:fixed;inset:0;z-index:200;display:flex;background:#0b0f15;color:#e6edf5;font-size:calc(13px*var(--fs))}
+#atlasView[hidden]{display:none}
+#atlasSide{width:300px;flex:none;overflow-y:auto;padding:10px;border-right:1px solid #222c3a;background:#111823}
+.atTop{display:flex;justify-content:space-between;align-items:center;font-size:calc(15px*var(--fs))}
+#atlasClose{background:#2a3446;color:#fff;border:0;border-radius:6px;padding:5px 10px;cursor:pointer}
+.atHint,.atSmall{color:#8d9bb0;font-size:calc(11px*var(--fs));margin:4px 0}
+.atLbl{margin:10px 0 4px;color:#f5a623;font-weight:700}
+#atFilter{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.atF,#atPlates button{background:#1a2331;color:#dfe7f1;border:1px solid #263246;border-radius:6px;padding:5px 6px;text-align:left;cursor:pointer;font-size:calc(11.5px*var(--fs))}
+.atF i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.atF.on,#atPlates button.on{background:#2f5fb3;border-color:#4b7fd8}
+#atPlates{display:flex;flex-direction:column;gap:3px}
+#atPlates button small{float:right;color:#8d9bb0}
+.atGrp{color:#9aa7b8;margin:6px 0 1px;font-size:calc(11px*var(--fs))}
+.atCard{margin-top:10px;padding:8px;border-radius:8px;background:#172131;border:1px solid #2a3a52;line-height:1.5}
+.atCard em{color:#8fb4ff;font-style:normal;margin-right:4px}
+#atStage{position:relative;flex:1;min-width:0}
+#atlasC{width:100%;height:100%;display:block}
+#atLabels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.atLab{position:absolute;left:0;top:0;padding:0 4px;border-radius:4px;background:rgba(10,14,22,.85);color:#fff;font-weight:700;white-space:nowrap}
+.atLab.sel{background:#ff3b30}
+#atNav{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;background:rgba(17,24,35,.9);padding:6px 10px;border-radius:10px}
+#atNav button{background:#2a3446;color:#fff;border:0;border-radius:6px;padding:5px 10px;cursor:pointer}
+@media (max-width:760px){#atlasView{flex-direction:column-reverse}#atlasSide{width:auto;height:42vh;border-right:0;border-top:1px solid #222c3a}#atStage{flex:1}}

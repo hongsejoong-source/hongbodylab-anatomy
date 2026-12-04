@@ -1,5 +1,6 @@
 import { initTrigger } from './trigger.js';
 import { initFM } from './fm.js';
+import { initAtlas } from './fm_atlas.js';
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/three/controls/OrbitControls.js';
 import { buildSchematic } from './schematic.js';
@@ -672,6 +673,7 @@ async function init() {
     ensure: async (id) => { if (meshes.has(id)) return; const l = layerOf.get(id); if (!l) return; l.on = true; syncLayerUI(); await ensureLayer(l); } });
   const ensureId = async (id) => { if (meshes.has(id)) return; const l = layerOf.get(id); if (!l) return; l.on = true; syncLayerUI(); await ensureLayer(l); };
   fm = initFM({ root, meshes, partById, PARTS, markDirty, flyTo, camera, ensure: ensureId, locate: trig.locate, surfaceMeshes: trig.surfaceMeshes });
+  const atlas = initAtlas(); window.__atlas = atlas;
   window.__anat = { scene, camera, controls, meshes, state, select, LAYERS, partById, PARTS, renderer, trig, fm };
 }
 init().catch(e => { $('loadText').textContent = '오류: ' + e.message; console.error(e); });

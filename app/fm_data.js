@@ -167,6 +167,7 @@ export const CF = [
   cf('an-me-ca1', { seg: 'forearm', t: 0.8, a: 345 }, '손목 위 앞, 노쪽손목굽힘근 힘줄', '노쪽손목굽힘근·긴손바닥근 힘줄'),
   cf('an-me-ca2', { seg: 'forearm', t: 0.93, a: 345 }, '손목 앞 주름(굽힘근지지띠 위끝)', '굽힘근지지띠'),
   cf('an-me-di1', { seg: 'hand', t: 0.08, a: 10 }, '손바닥 아래(손목굴, 굽힘근지지띠 가운데)', '굽힘근지지띠, 손바닥널힘줄 기시'),
+  cf('an-me-di2', { seg: 'hand', t: 0.4, a: 330 }, '손바닥 가운데 자쪽(새끼두덩 옆)', '손바닥널힘줄, 새끼두덩 근막'),
   cf('an-me-th1', { z: 1280, ph: 6 }, '복장뼈자루(흉골병) 가쪽', '큰가슴근 복장갈래 기시, 복장뼈 앞 근막'),
   cf('an-me-th2', { z: 1225, ph: 6 }, '복장뼈 몸통 가운데 가쪽', '큰가슴근 복장갈래'),
   cf('an-me-th3', { z: 1180, ph: 6 }, '복장뼈 아래끝 가쪽', '큰가슴근 아래, 배곧은근 위끝'),
@@ -197,6 +198,7 @@ export const CF = [
   cf('an-la-ca1', { seg: 'forearm', t: 0.78, a: 75 }, '아래팔 아래 노쪽 앞(긴엄지벌림근 힘줄)', '긴엄지벌림근·짧은엄지폄근 힘줄'),
   cf('an-la-ca2', { seg: 'forearm', t: 0.92, a: 70 }, '노뼈 붓돌기 앞', '폄근지지띠 노쪽, 위팔노근 닿는곳'),
   cf('an-la-di1', { seg: 'hand', t: 0.06, a: 80 }, '엄지 쪽 손목(해부학적 코담배갑 앞)', '엄지두덩 근막 기시, 굽힘근지지띠 노쪽'),
+  cf('an-la-di2', { seg: 'hand', t: 0.38, a: 45 }, '손바닥 엄지두덩 먼쪽(엄지·검지 사이)', '엄지모음근·엄지두덩 근막'),
   cf('an-la-th1', { z: 1180, ph: 70 }, '가슴 옆, 겨드랑 앞 아래 5번 갈비뼈(앞톱니근 톱니)', '앞톱니근, 큰가슴근 가쪽'),
   cf('an-la-th2', { z: 1140, ph: 62 }, '가슴 앞가쪽 아래, 7~8번 갈비뼈', '앞톱니근 아래, 배바깥빗근 기시'),
   cf('an-la-lu1', { z: 1060, ph: 38 }, '반달선 위(배곧은근 가쪽 모서리), 갈비뼈 아래', '반달선, 배바깥빗근 널힘줄'),
@@ -224,6 +226,7 @@ export const CF = [
   cf('re-me-ca1', { seg: 'forearm', t: 0.75, a: 220 }, '아래팔 뒤 자쪽 아래', '자쪽손목폄근 힘줄'),
   cf('re-me-ca2', { seg: 'forearm', t: 0.9, a: 215 }, '자뼈 머리 뒤(손목 뒤 자쪽)', '폄근지지띠 자쪽'),
   cf('re-me-di1', { seg: 'hand', t: 0.06, a: 225 }, '손등 자쪽 아래(5번 손허리뼈 바닥)', '자쪽손목폄근 닿는곳, 손등 근막'),
+  cf('re-me-di2', { seg: 'hand', t: 0.42, a: 215 }, '손등 자쪽 가운데(4·5 손허리뼈 사이)', '등쪽뼈사이근, 손등 근막'),
   cf('re-me-th1', { z: 1330, ph: 174 }, '1~2번 등뼈 가시돌기 옆', '가시근, 등세모근 안쪽'),
   cf('re-me-th2', { z: 1235, ph: 174 }, '6번 등뼈 가시돌기 옆', '가시근, 뭇갈래근'),
   cf('re-me-th3', { z: 1130, ph: 174 }, '10번 등뼈 가시돌기 옆', '가시근, 등세모근 오름부분 아래끝'),
@@ -251,6 +254,7 @@ export const CF = [
   cf('re-la-ca1', { seg: 'forearm', t: 0.78, a: 145 }, '아래팔 뒤 노쪽 아래', '짧은노쪽손목폄근 힘줄, 긴엄지폄근'),
   cf('re-la-ca2', { seg: 'forearm', t: 0.9, a: 150 }, '손목 뒤 노쪽(리스터결절 근처)', '폄근지지띠 노쪽'),
   cf('re-la-di1', { seg: 'hand', t: 0.06, a: 150 }, '손등 노쪽 아래(2번 손허리뼈 바닥)', '노쪽손목폄근 닿는곳, 손등 근막'),
+  cf('re-la-di2', { seg: 'hand', t: 0.42, a: 150 }, '손등 노쪽 가운데(1·2 손허리뼈 사이)', '첫째 등쪽뼈사이근, 손등 근막'),
   cf('re-la-th', { z: 1185, ph: 148 }, '어깨뼈 아래각 아래', '넓은등근 위 모서리, 큰원근 기시'),
   cf('re-la-lu', { z: 1000, ph: 150 }, '허리 뒤가쪽, 척추세움근 가쪽 모서리(3번 허리뼈 높이)', '등허리근막 가쪽솔기, 엉덩갈비근'),
   cf('re-la-pv1', { z: 892, ph: 160 }, '볼기 위, 엉덩뼈능선 뒤 아래', '큰볼기근 위 기시, 중간볼기근 뒤'),
@@ -293,3 +297,16 @@ export function cfMore(it) {
   return { mv: `${MV[it.seg][a]} + ${MV[it.seg][b]} — 두 방향이 섞인 대각선 움직임`, cp: `${J[it.seg]} ${SIDE[a]}·${SIDE[b]} 사이`,
     palp: '대개 지지띠·힘줄 부착부·근육 경계 위라 얕음. CC보다 작은 범위로 정확히 문지름' };
 }
+
+// ---------------------------------------------------------------- 근막 나선(사용자 도판 11~14장 목록 그대로)
+// up: 머리→목→어깨뼈→팔(손까지), low: 어깨뼈에서 몸통을 가로질러 반대쪽 다리(발까지)
+// side: 도판 기준(머리·목·다리 = 왼쪽, 어깨·팔 = 오른쪽). 'X'는 그 점이 놓인 쪽을 따로 지정
+export const SPIRALS = {
+  S1: { ko: '나선 ①', col: '#ff8a3d', up: ['an-me-cp3', 're-la-cl', 're-la-sc1', 're-la-hu', 'an-me-cu', 're-la-ca1', 'an-me-di2'], low: ['re-la-sc1', 're-la-th:R', 're-la-cx', 'an-me-ge', 're-la-ta', 'an-me-pe2'] },
+  S2: { ko: '나선 ②', col: '#e0457b', up: ['an-la-cp3', 're-me-cl', 're-me-sc', 're-me-hu', 'an-la-cu', 're-me-ca', 'an-la-di2'], low: ['re-me-sc', 're-me-pv', 're-me-cx', 'an-la-ge', 're-me-ta', 'an-la-pe2'] },
+  S3: { ko: '나선 ③', col: '#19a7c9', up: ['re-la-cp3', 'an-me-cl', 'an-me-sc', 'an-me-hu', 're-la-cu', 'an-me-ca', 're-la-di2'], low: ['an-me-sc', 'an-me-pv', 'an-me-cx', 're-la-ge', 'an-me-ta', 're-la-pe2'] },
+  S4: { ko: '나선 ④', col: '#9b5de5', up: ['re-me-cp3', 'an-la-cl', 'an-la-sc', 'an-la-hu', 're-me-cu', 'an-la-ca', 're-me-di2'], low: ['an-la-sc', 'an-la-th', 're-la-pv', 'an-la-cx', 're-me-ge', 'an-la-ta', 're-me-pe2'] },
+};
+export const SP_SIDE = { cp: 'L', cl: 'L', sc: 'R', hu: 'R', cu: 'R', ca: 'R', di: 'R', th: 'L', lu: 'L', pv: 'L', cx: 'L', ge: 'L', ta: 'L', pe: 'L' };
+// 목록 이름 → CF 항목 (번호 없는 이름은 1번 점으로)
+export function cfByName(n) { return CF.find(c => c.code === n) || CF.find(c => c.code === n + '1') || null; }

@@ -1,6 +1,6 @@
 // 스테코 근막조작(Fascial Manipulation) — CC(협응중심점) 선과 CF(융합중심점) 대각선 표시
 import * as THREE from 'three';
-import { SEGS, CHAINS, SEQS, DIAGS, CC, CF, ccMore, cfMore } from './fm_data.js';
+import { SEGS, CHAINS, SEQS, DIAGS, CC, CF, ccMore, cfMore, SPIRALS, SP_SIDE, cfByName } from './fm_data.js';
 
 const SEG_ORDER = Object.keys(SEGS);
 const numOf = (code) => +(code.match(/(\d)$/) || [0, 0])[1];
@@ -39,7 +39,21 @@ export function initFM({ root, meshes, partById, PARTS, markDirty, flyTo, camera
   }
 
   // ------------------------------------------------------------------ 데이터 → 화면 점
-  const items = () => mode === 'cc' ? CC.filter(c => key === 'all' || c.seq === key) : CF.filter(c => key === 'all' || c.diag === key);
+  // 나선: 도판 목록 순서(위 갈래 → 아래 갈래), 같은 점은 한 번만
+  function spNodes(mir) {
+    const SP = SPIRALS[key], out = [];
+    for (const path of [SP.up, SP.low]) out.push(path.map(n => {
+      const [nm, ov] = n.split(':'); const it = cfByName(nm);
+      let S = ov || SP_SIDE[it.seg]; if (mir) S = S === 'L' ? 'R' : 'L';
+      return { it, S };
+    }));
+    return out;
+  }
+  const spSide = new Map();
+  const items = () => {
+    if (mode === 'sp') { const seen = new Map(); for (const p of spNodes(sideMode === 'L')) for (const n of p) if (!seen.has(n.it.code)) { seen.set(n.it.code, n.it); spSide.set(n.it.code, n.S); } return [...seen.values()]; }
+    return mode === 'cc' ? CC.filter(c => key === 'all' || c.seq === key) : CF.filter(c => key === 'all' || c.diag === key);
+  };
   const sides = () => sideMode === 'B' ? ['L', 'R'] : [sideMode];
   // 부위별 광선 대상: 몸통 점은 팔을, 팔다리 점은 그 팔다리만 — 다른 부위가 가로막지 않게
   let groups = null;
@@ -77,22 +91,13 @@ export function initFM({ root, meshes, partById, PARTS, markDirty, flyTo, camera
     group.visible = open;
     if (!open) { markDirty(); return; }
     if (!surf) surf = surface();
+    if (mode === 'sp') { buildSpiral(); markDirty(); return; }
     const list = items().slice().sort((a, b) => sortKey(a) - sortKey(b));
     for (const S of sides()) {
       const placed = new Map();
       for (const it of list) {
         const w = where(it, S); if (!w) continue; placed.set(it.code, w);
-        const sel = selCode === it.code;
-        const [bg, fg, tx] = mode === 'cc' ? [...CCOL[it.seq], it.seq] : FCOL[it.diag];
-        const t = dotTex(mode, bg, fg, tx);
-        const pos = w.p.clone().addScaledVector(w.dir, 5);
-        // 앞에 보이는 점(깊이 검사) + 몸에 가려진 점은 옅게
-        for (const [dt, op, ro] of [[true, 1, 31], [false, 0.25, 30]]) {
-          const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: dt, depthWrite: false, transparent: true, opacity: op }));
-          s.position.copy(pos); s.renderOrder = ro + (sel ? 4 : 0);
-          s.userData = { px: sel ? 26 : 15, aspect: 1 }; sprites.push(s); group.add(s);
-          if (dt) marks.push({ s, it, S, p: pos });
-        }
+        addDot(it, S, w);   // 앞에 보이는 점(깊이 검사) + 몸에 가려진 점은 옅게
       }
       if (key === 'all') continue;
       // 선: 사슬 순서대로 이어서 표면 위로 살짝 띄운 곡선
@@ -118,11 +123,55 @@ export function initFM({ root, meshes, partById, PARTS, markDirty, flyTo, camera
     }
     markDirty();
   }
+  function addDot(it, S, w) {
+    const sel = selCode === it.code;
+    const [bg, fg, tx] = it.seq ? [...CCOL[it.seq], it.seq] : FCOL[it.diag];
+    const t = dotTex(it.seq ? 'cc' : 'cf', bg, fg, tx);
+    const pos = w.p.clone().addScaledVector(w.dir, 5);
+    for (const [dt, op, ro] of [[true, 1, 31], [false, 0.25, 30]]) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: dt, depthWrite: false, transparent: true, opacity: op }));
+      s.position.copy(pos); s.renderOrder = ro + (sel ? 4 : 0);
+      s.userData = { px: sel ? 26 : 16, aspect: 1 }; sprites.push(s); group.add(s);
+      if (dt) marks.push({ s, it, S, p: pos });
+    }
+  }
+  function addTube(pts, col, r = 1.3) {
+    if (pts.length < 2) return;
+    const path = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i]; path.push(a.p.clone().addScaledVector(a.dir, 3));
+      if (i < pts.length - 1) {
+        const b = pts[i + 1], L = a.p.distanceTo(b.p), n = a.dir.clone().add(b.dir);
+        if (n.lengthSq() < 0.05) n.copy(a.dir); n.normalize();
+        path.push(a.p.clone().add(b.p).multiplyScalar(0.5).addScaledVector(n, 3 + Math.min(40, L * 0.12)));
+      }
+    }
+    const curve = new THREE.CatmullRomCurve3(path, false, 'centripetal');
+    const geo = new THREE.TubeGeometry(curve, Math.max(60, path.length * 14), r, 6, false);
+    for (const [dt, op, ro] of [[true, 0.92, 26], [false, 0.2, 25]]) {
+      const tube = new THREE.Mesh(dt ? geo : geo.clone(), new THREE.MeshBasicMaterial({ color: col, depthTest: dt, depthWrite: false, transparent: true, opacity: op }));
+      tube.renderOrder = ro; group.add(tube);
+    }
+  }
+  function buildSpiral() {
+    const col = SPIRALS[key].col, mirs = sideMode === 'B' ? [false, true] : [sideMode === 'L'];
+    for (const mir of mirs) {
+      const done = new Set();
+      for (const path of spNodes(mir)) {
+        const pts = [];
+        for (const { it, S } of path) {
+          const w = where(it, S); if (!w) continue; pts.push(w);
+          if (!done.has(it.code + S)) { done.add(it.code + S); addDot(it, S, w); }
+        }
+        addTube(pts, col, 1.8);
+      }
+    }
+  }
   const surface = () => [...meshes.values()].filter(m => { const p = partById.get(m.userData.id); return p && (p.cat === 'muscle' || p.cat === 'bone') && !p.sch; });
 
   // ------------------------------------------------------------------ 카메라
   const VIEW = { an: [0, -1, 0.05], re: [0, 1, 0.05], la: [1, -0.15, 0.05], me: [0.25, 1, 0.05], ir: [0.6, -1, 0.05], er: [0.6, 1, 0.05],
-    'an-me': [0.15, -1, 0.05], 'an-la': [0.5, -1, 0.05], 're-me': [0.15, 1, 0.05], 're-la': [0.6, 1, 0.05], all: [0.35, -1, 0.05] };
+    'an-me': [0.15, -1, 0.05], 'an-la': [0.5, -1, 0.05], 're-me': [0.15, 1, 0.05], 're-la': [0.6, 1, 0.05], all: [0.35, -1, 0.05], S1: [-0.35, 1, 0.05], S2: [-0.35, 1, 0.05], S3: [-0.35, -1, 0.05], S4: [-0.35, -1, 0.05] };
   function viewAll() {
     const d = new THREE.Vector3(...VIEW[key]); if (sideMode === 'R') d.x = -d.x; if (sideMode === 'B' && Math.abs(d.x) < 0.7) d.x *= 0.3;
     focusPts(marks.map(m => m.p), d, 1.0);
@@ -138,7 +187,7 @@ export function initFM({ root, meshes, partById, PARTS, markDirty, flyTo, camera
     flyTo(c.clone().addScaledVector(d, dist), c, 800);
   }
   function focusOne(it) {
-    const S = sideMode === 'R' ? 'R' : 'L', w = where(it, S); if (!w) return;
+    const S = mode === 'sp' ? (spSide.get(it.code) || 'L') : sideMode === 'R' ? 'R' : 'L', w = where(it, S); if (!w) return;
     const pts = [w.p.clone().addScaledVector(w.dir, 60), w.p.clone().addScaledVector(w.dir, -60)];
     const d = w.dir.clone(); d.z *= 0.5;
     focusPts(pts.concat([w.p.clone().add(new THREE.Vector3(0, 0, 200)), w.p.clone().add(new THREE.Vector3(0, 0, -200))]), d, 1);
@@ -147,12 +196,12 @@ export function initFM({ root, meshes, partById, PARTS, markDirty, flyTo, camera
   // ------------------------------------------------------------------ UI
   function renderButtons() {
     const box = $('fmKeys'); box.innerHTML = '';
-    const src = mode === 'cc' ? SEQS : DIAGS;
-    const all = { all: { col: 'conic-gradient(#8f86d6 0 33%,#a9d18e 0 66%,#111 0)', ko: mode === 'cc' ? '모든 CC (84+)' : '모든 CF' } };
+    const src = mode === 'cc' ? SEQS : mode === 'cf' ? DIAGS : Object.fromEntries(Object.entries(SPIRALS).map(([k, v]) => [k, { col: v.col, ko: v.up[0] + ' …' }]));
+    const all = mode === 'sp' ? {} : { all: { col: 'conic-gradient(#8f86d6 0 33%,#a9d18e 0 66%,#111 0)', ko: mode === 'cc' ? '모든 CC (84+)' : '모든 CF' } };
     if (mode === 'cf') all.all.col = 'conic-gradient(#3d9b35 0 50%,#f2d600 0)';
     for (const [k, v] of Object.entries({ ...all, ...src })) {
       const b = document.createElement('button'); b.className = 'fmKey' + (k === key ? ' on' : '') + (k === 'all' ? ' all' : '');
-      b.innerHTML = `<i style="background:${v.col}"></i>${k.toUpperCase()}<small>${v.ko}</small>`;
+      b.innerHTML = `<i style="background:${v.col}"></i>${mode === 'sp' ? SPIRALS[k].ko : k.toUpperCase()}<small>${v.ko}</small>`;
       b.onclick = () => { key = k; selCode = null; renderAll(); build(); viewAll(); };
       box.appendChild(b);
     }
@@ -160,6 +209,13 @@ export function initFM({ root, meshes, partById, PARTS, markDirty, flyTo, camera
     document.querySelectorAll('#fmSide button').forEach(b => b.classList.toggle('on', b.dataset.s === sideMode));
   }
   function renderDesc() {
+    if (mode === 'sp') {
+      const SP = SPIRALS[key];
+      $('fmDesc').innerHTML = `<b>${SP.ko} · 근막 나선</b> <small>MF spiral</small><div>앞(an)·뒤(re) 대각선 융합점들이 분절마다 번갈아 이어지며 몸을 감아 도는 선. 머리·목은 한쪽, 어깨·팔은 반대쪽, 몸통을 가로질러 다시 처음 쪽 다리로 내려갑니다. 걷기·던지기처럼 몸을 비트는 복합 움직임에서 긴장이 전달되는 경로입니다.</div>` +
+        `<div><em>위 갈래</em> ${SP.up.join(' → ')}</div><div><em>아래 갈래</em> ${SP.low.map(n => n.split(':')[0]).join(' → ')}</div>` +
+        `<div class="fmNote">왼쪽/오른쪽 = 팔 쪽 갈래가 있는 쪽</div>`;
+      return;
+    }
     if (key === 'all') {
       $('fmDesc').innerHTML = mode === 'cc'
         ? `<b>모든 협응중심점(CC)</b><div>14분절 × 6방향 근막 단위의 협응중심점. 각 점은 한 분절에서 한 방향 움직임을 만드는 근섬유 힘이 모이는 깊은근막 위의 점입니다. <span style="color:#b9b2f0">●an·re</span> 시상면, <span style="color:#a9d18e">●la·me</span> 이마면, <b>●ir·er</b> 수평면.</div>`
@@ -213,7 +269,7 @@ export function initFM({ root, meshes, partById, PARTS, markDirty, flyTo, camera
       else build();
     });
     document.querySelectorAll('#fmMode button').forEach(b => b.onclick = () => {
-      if (mode === b.dataset.m) return; mode = b.dataset.m; key = mode === 'cc' ? 'an' : 'an-me'; selCode = null; renderAll(); build(); viewAll();
+      if (mode === b.dataset.m) return; mode = b.dataset.m; key = mode === 'cc' ? 'an' : mode === 'cf' ? 'an-me' : 'S1'; selCode = null; renderAll(); build(); viewAll();
     });
     document.querySelectorAll('#fmSide button').forEach(b => b.onclick = () => { sideMode = b.dataset.s; renderButtons(); build(); viewAll(); });
     renderAll();
@@ -242,7 +298,7 @@ export function initFM({ root, meshes, partById, PARTS, markDirty, flyTo, camera
   document.body.append(leadSvg, labBox);
   const mctx = document.createElement('canvas').getContext('2d');
   let labEls = [], lastSig = '';
-  const labText = (m) => mode === 'cc' ? m.it.code : (key === 'all' ? m.it.code : m.it.code.split('-')[2]);
+  const labText = (m) => mode !== 'cf' ? m.it.code : (key === 'all' ? m.it.code : m.it.code.split('-')[2]);
   function layoutLabels(force) {
     if (!open || !marks.length) { if (labEls.length) { labBox.innerHTML = ''; leadSvg.innerHTML = ''; labEls = []; } return; }
     const e = camera.matrixWorld.elements, cr = document.getElementById('c').getBoundingClientRect();
